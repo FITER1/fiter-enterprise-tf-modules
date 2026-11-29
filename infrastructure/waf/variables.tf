@@ -31,7 +31,7 @@ variable "managed_rule_groups" {
     rule_action_overrides = optional(list(object({ name = string, action = string })), [])
   }))
   default = [
-    { name = "AWSManagedRulesCommonRuleSet", priority = 10 },
+    { name = "AWSManagedRulesCommonRuleSet", priority = 10, excluded_rules = ["SizeRestrictions_BODY"] },
     { name = "AWSManagedRulesKnownBadInputsRuleSet", priority = 20 },
     { name = "AWSManagedRulesAmazonIpReputationList", priority = 30 },
   ]
