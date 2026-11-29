@@ -8,6 +8,7 @@
  * - Security Hub: organization admin, home-region finding aggregator and CENTRAL configuration with one AWS Foundational Security Best Practices policy associated to the target root or OU.
  * - Access Analyzer: delegated administrator (skipped for the management account, which cannot be delegated) and an ORGANIZATION analyzer.
  * - Creates no AWS Config recorder; recorders are per member account.
+ * - Callers see a "Redundant empty provider block" warning: `providers.tf` carries proxy alias blocks so the module validates standalone in CI.
  *
  * The organization must already trust the guardduty, securityhub and access-analyzer service principals.
  */
@@ -15,6 +16,18 @@
 data "aws_caller_identity" "management" {
   provider = aws.management
   count    = var.create ? 1 : 0
+}
+
+data "aws_caller_identity" "admin" {
+  provider = aws.admin
+  count    = var.create ? 1 : 0
+
+  lifecycle {
+    postcondition {
+      condition     = self.account_id == local.admin_account_id
+      error_message = "The aws.admin provider is authenticated to account ${self.account_id}, but the delegated administrator is ${local.admin_account_id}."
+    }
+  }
 }
 
 data "aws_region" "admin" {
@@ -29,7 +42,7 @@ data "aws_partition" "admin" {
 
 locals {
   management_account_id = try(data.aws_caller_identity.management[0].account_id, null)
-  admin_account_id      = coalesce(var.admin_account_id, local.management_account_id, "unset")
+  admin_account_id      = var.admin_account_id != null ? var.admin_account_id : local.management_account_id
   admin_is_management   = local.admin_account_id == local.management_account_id
 
   guardduty_enabled       = var.create && var.enable_guardduty
@@ -48,6 +61,8 @@ resource "aws_guardduty_organization_admin_account" "this" {
   count    = local.guardduty_enabled ? 1 : 0
 
   admin_account_id = local.admin_account_id
+
+  depends_on = [aws_guardduty_detector.this]
 }
 
 resource "aws_securityhub_organization_admin_account" "this" {
@@ -55,6 +70,8 @@ resource "aws_securityhub_organization_admin_account" "this" {
   count    = local.securityhub_enabled ? 1 : 0
 
   admin_account_id = local.admin_account_id
+
+  depends_on = [aws_securityhub_account.this]
 }
 
 resource "aws_organizations_delegated_administrator" "access_analyzer" {
@@ -72,7 +89,7 @@ resource "aws_guardduty_detector" "this" {
   enable = true
   tags   = var.tags
 
-  depends_on = [aws_guardduty_organization_admin_account.this]
+  depends_on = [data.aws_caller_identity.admin]
 }
 
 resource "aws_guardduty_organization_configuration" "this" {
@@ -81,6 +98,8 @@ resource "aws_guardduty_organization_configuration" "this" {
 
   detector_id                      = aws_guardduty_detector.this[0].id
   auto_enable_organization_members = "ALL"
+
+  depends_on = [aws_guardduty_organization_admin_account.this]
 }
 
 resource "aws_guardduty_organization_configuration_feature" "this" {
@@ -102,7 +121,7 @@ resource "aws_securityhub_account" "this" {
   auto_enable_controls      = false
   control_finding_generator = "SECURITY_CONTROL"
 
-  depends_on = [aws_securityhub_organization_admin_account.this]
+  depends_on = [data.aws_caller_identity.admin]
 }
 
 resource "aws_securityhub_finding_aggregator" "this" {
@@ -112,7 +131,7 @@ resource "aws_securityhub_finding_aggregator" "this" {
   linking_mode      = length(local.linked_regions) > 0 ? "SPECIFIED_REGIONS" : "NO_REGIONS"
   specified_regions = length(local.linked_regions) > 0 ? local.linked_regions : null
 
-  depends_on = [aws_securityhub_account.this]
+  depends_on = [aws_securityhub_organization_admin_account.this]
 }
 
 resource "aws_securityhub_organization_configuration" "this" {

@@ -8,6 +8,7 @@ Organization-wide GuardDuty, Security Hub and IAM Access Analyzer through a dele
 - Security Hub: organization admin, home-region finding aggregator and CENTRAL configuration with one AWS Foundational Security Best Practices policy associated to the target root or OU.
 - Access Analyzer: delegated administrator (skipped for the management account, which cannot be delegated) and an ORGANIZATION analyzer.
 - Creates no AWS Config recorder; recorders are per member account.
+- Callers see a "Redundant empty provider block" warning: `providers.tf` carries proxy alias blocks so the module validates standalone in CI.
 
 The organization must already trust the guardduty, securityhub and access-analyzer service principals.
 
@@ -75,6 +76,7 @@ No modules.
 | [aws_securityhub_finding_aggregator.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/securityhub_finding_aggregator) | resource |
 | [aws_securityhub_organization_admin_account.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/securityhub_organization_admin_account) | resource |
 | [aws_securityhub_organization_configuration.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/securityhub_organization_configuration) | resource |
+| [aws_caller_identity.admin](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_caller_identity.management](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_partition.admin](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
 | [aws_region.admin](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
