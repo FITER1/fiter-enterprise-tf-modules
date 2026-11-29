@@ -41,6 +41,13 @@ data "aws_partition" "admin" {
 }
 
 locals {
+  guardduty_features = merge({
+    S3_DATA_EVENTS         = "NONE"
+    EKS_AUDIT_LOGS         = "NONE"
+    EBS_MALWARE_PROTECTION = "NONE"
+    RDS_LOGIN_EVENTS       = "NONE"
+    LAMBDA_NETWORK_LOGS    = "NONE"
+  }, var.guardduty_features)
   management_account_id = try(data.aws_caller_identity.management[0].account_id, null)
   admin_account_id      = var.admin_account_id != null ? var.admin_account_id : local.management_account_id
   admin_is_management   = local.admin_account_id == local.management_account_id
@@ -94,7 +101,7 @@ resource "aws_guardduty_detector" "this" {
 
 resource "aws_guardduty_detector_feature" "this" {
   provider = aws.admin
-  for_each = local.guardduty_enabled ? var.guardduty_features : {}
+  for_each = local.guardduty_enabled ? local.guardduty_features : {}
 
   detector_id = aws_guardduty_detector.this[0].id
   name        = each.key
@@ -113,7 +120,7 @@ resource "aws_guardduty_organization_configuration" "this" {
 
 resource "aws_guardduty_organization_configuration_feature" "this" {
   provider = aws.admin
-  for_each = local.guardduty_enabled ? var.guardduty_features : {}
+  for_each = local.guardduty_enabled ? local.guardduty_features : {}
 
   detector_id = aws_guardduty_detector.this[0].id
   name        = each.key
