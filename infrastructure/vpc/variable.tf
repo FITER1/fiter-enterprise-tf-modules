@@ -58,6 +58,7 @@ variable "az_count" {
   type        = number
   description = "(Optional) Number of Availability Zones to spread the public, private and database subnet tiers across"
   default     = 3
+  nullable    = false
 
   validation {
     condition     = var.az_count >= 1 && var.az_count == floor(var.az_count)
@@ -120,4 +121,9 @@ variable "flow_log_traffic_type" {
   type        = string
   description = "(Optional) Type of traffic to capture in the flow log: ACCEPT, REJECT or ALL"
   default     = "ALL"
+
+  validation {
+    condition     = contains(["ACCEPT", "REJECT", "ALL"], var.flow_log_traffic_type)
+    error_message = "flow_log_traffic_type must be ACCEPT, REJECT or ALL."
+  }
 }
