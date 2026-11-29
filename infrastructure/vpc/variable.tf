@@ -56,8 +56,13 @@ variable "vpc_gateway_endpoints" {
 
 variable "az_count" {
   type        = number
-  description = "(Optional) Number of Availability Zones to spread public, private and intra subnets across"
+  description = "(Optional) Number of Availability Zones to spread the public, private and database subnet tiers across"
   default     = 3
+
+  validation {
+    condition     = var.az_count >= 1 && var.az_count == floor(var.az_count)
+    error_message = "az_count must be an integer greater than or equal to 1."
+  }
 }
 
 variable "public_subnet_cidrs" {
@@ -84,12 +89,12 @@ variable "private_subnet_cidrs" {
 
 variable "database_subnet_cidrs" {
   type        = list(string)
-  description = "(Optional) Explicit CIDR blocks for isolated database subnets, one per AZ. When null, no database subnets are created"
+  description = "(Optional) Explicit CIDR blocks for isolated database subnets, one per AZ. When null or empty, no database subnets are created"
   default     = null
 
   validation {
-    condition     = try(length(var.database_subnet_cidrs) == var.az_count, true)
-    error_message = "database_subnet_cidrs must contain exactly one CIDR per AZ (az_count)."
+    condition     = try(length(var.database_subnet_cidrs) == 0 || length(var.database_subnet_cidrs) == var.az_count, true)
+    error_message = "database_subnet_cidrs must be empty or contain exactly one CIDR per AZ (az_count)."
   }
 }
 

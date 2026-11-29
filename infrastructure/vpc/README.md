@@ -1,4 +1,4 @@
-<!-- DO NOT UPDATE: Document auto-generated! -->
+<!-- BEGIN_TF_DOCS -->
 # AWS VPC Terraform Module
 
 This module creates an AWS [VPC](https://aws.amazon.com/vpc/) along with associated networking components.
@@ -16,7 +16,7 @@ isolated database subnets, per-AZ NAT gateways (`one_nat_gateway_per_az`), and C
 
 | Name | Version |
 |------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.5 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
 
 ## Providers
@@ -86,10 +86,10 @@ module "vpc_tiered" {
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_az_count"></a> [az\_count](#input\_az\_count) | (Optional) Number of Availability Zones to spread public, private and intra subnets across | `number` | `3` | no |
+| <a name="input_az_count"></a> [az\_count](#input\_az\_count) | (Optional) Number of Availability Zones to spread the public, private and database subnet tiers across | `number` | `3` | no |
 | <a name="input_common_tags"></a> [common\_tags](#input\_common\_tags) | (Required) Resource Tag | `map(any)` | n/a | yes |
 | <a name="input_customer"></a> [customer](#input\_customer) | (Required) Name of Customer. ex: Fiter | `string` | n/a | yes |
-| <a name="input_database_subnet_cidrs"></a> [database\_subnet\_cidrs](#input\_database\_subnet\_cidrs) | (Optional) Explicit CIDR blocks for isolated database subnets, one per AZ. When null, no database subnets are created | `list(string)` | `null` | no |
+| <a name="input_database_subnet_cidrs"></a> [database\_subnet\_cidrs](#input\_database\_subnet\_cidrs) | (Optional) Explicit CIDR blocks for isolated database subnets, one per AZ. When null or empty, no database subnets are created | `list(string)` | `null` | no |
 | <a name="input_enable_flow_log"></a> [enable\_flow\_log](#input\_enable\_flow\_log) | (Optional) Enable VPC Flow Logs delivered to CloudWatch Logs (log group and IAM role are created by this module) | `bool` | `false` | no |
 | <a name="input_enable_karpenter_autoscaler"></a> [enable\_karpenter\_autoscaler](#input\_enable\_karpenter\_autoscaler) | Enabled Karpenter Autoscaler | `bool` | `true` | no |
 | <a name="input_enable_nat_gateway"></a> [enable\_nat\_gateway](#input\_enable\_nat\_gateway) | (Optional) Should be true if you want to provision NAT Gateways for each of your private networks | `bool` | `true` | no |
@@ -119,4 +119,4 @@ module "vpc_tiered" {
 | <a name="output_public_subnets"></a> [public\_subnets](#output\_public\_subnets) | List of IDs of public subnets |
 | <a name="output_vpc_cidr_block"></a> [vpc\_cidr\_block](#output\_vpc\_cidr\_block) | The CIDR block of the VPC |
 | <a name="output_vpc_id"></a> [vpc\_id](#output\_vpc\_id) | The ID of the VPC |
-<!-- End of Document -->
+<!-- END_TF_DOCS -->
