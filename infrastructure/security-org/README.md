@@ -4,7 +4,7 @@
 Organization-wide GuardDuty, Security Hub and IAM Access Analyzer through a delegated administrator.
 
 - Takes two provider aliases: `aws.management` registers the delegated administrator, `aws.admin` holds the admin-side configuration. Pass the same provider twice when the administrator is the management account (default).
-- GuardDuty: organization admin, detector and auto-enable `ALL`. Optional protection plans are an opt-in map that defaults off.
+- GuardDuty: organization admin, detector and auto-enable `ALL`. Optional protection plans are an opt-in map that defaults off and drives both the administrator's own detector features and the member auto-enable mode.
 - Security Hub: organization admin, home-region finding aggregator and CENTRAL configuration with one AWS Foundational Security Best Practices policy associated to the target root or OU.
 - Access Analyzer: delegated administrator (skipped for the management account, which cannot be delegated) and an ORGANIZATION analyzer.
 - Creates no AWS Config recorder; recorders are per member account.
@@ -66,6 +66,7 @@ No modules.
 |------|------|
 | [aws_accessanalyzer_analyzer.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/accessanalyzer_analyzer) | resource |
 | [aws_guardduty_detector.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_detector) | resource |
+| [aws_guardduty_detector_feature.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_detector_feature) | resource |
 | [aws_guardduty_organization_admin_account.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_organization_admin_account) | resource |
 | [aws_guardduty_organization_configuration.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_organization_configuration) | resource |
 | [aws_guardduty_organization_configuration_feature.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_organization_configuration_feature) | resource |
