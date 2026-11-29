@@ -8,7 +8,7 @@
  * ## Modes
  *
  * - `org`: baseline only. GuardDuty, Security Hub and Access Analyzer are managed organization-wide by the security-org module.
- * - `account`: baseline plus a GuardDuty detector (foundational detections only), a Security Hub account with the AWS Foundational Security Best Practices standard for the current region, and an ACCOUNT-type IAM Access Analyzer.
+ * - `account`: baseline plus a GuardDuty detector (foundational detections only by default; the optional features in `guardduty_features` are all disabled unless you set them true), a Security Hub account with the AWS Foundational Security Best Practices standard for the current region, and an ACCOUNT-type IAM Access Analyzer.
  * - `none`: baseline only.
  *
  * ## Baseline (every mode, each with its own toggle)
@@ -20,7 +20,7 @@
  * ## Prerequisites
  *
  * - The Config bucket (normally the organization trail bucket) must already allow delivery from this account.
- * - The Config service-linked role `AWSServiceRoleForConfig` must exist. It is referenced by ARN unless `create_config_service_linked_role` is true; set that only when the account has never had Config enabled.
+ * - The Config service-linked role `AWSServiceRoleForConfig` must exist. The Config API does not create it. It is referenced by ARN unless `create_config_service_linked_role` is true. Set `create_config_service_linked_role = true` on an account that has never used Config, and leave it false (the default) when the role already exists, because creation fails if it does.
  *
  * This module creates no AWS Backup resources.
 */
@@ -119,6 +119,14 @@ resource "aws_guardduty_detector" "this" {
 
   enable = true
   tags   = var.tags
+}
+
+resource "aws_guardduty_detector_feature" "this" {
+  for_each = local.account_mode ? var.guardduty_features : {}
+
+  detector_id = aws_guardduty_detector.this[0].id
+  name        = each.key
+  status      = each.value ? "ENABLED" : "DISABLED"
 }
 
 resource "aws_securityhub_account" "this" {

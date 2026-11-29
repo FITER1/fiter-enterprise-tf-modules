@@ -48,6 +48,11 @@ variable "config_s3_key_prefix" {
   description = "Key prefix for Config delivery in the bucket."
   type        = string
   default     = "config"
+
+  validation {
+    condition     = var.config_s3_key_prefix != "" && !startswith(var.config_s3_key_prefix, "/") && !endswith(var.config_s3_key_prefix, "/")
+    error_message = "config_s3_key_prefix must be non-empty and must not start or end with a slash."
+  }
 }
 
 variable "config_kms_key_arn" {
@@ -95,6 +100,23 @@ variable "ebs_default_kms_key_arn" {
   description = "KMS key ARN to use as the EBS default key. Null keeps the AWS managed key."
   type        = string
   default     = null
+}
+
+variable "guardduty_features" {
+  description = "Optional GuardDuty features to set in account mode, keyed by feature name. true enables the feature, false disables it. All are disabled by default so only foundational detections run. Runtime Monitoring is not supported here."
+  type        = map(bool)
+  default = {
+    S3_DATA_EVENTS         = false
+    EKS_AUDIT_LOGS         = false
+    EBS_MALWARE_PROTECTION = false
+    RDS_LOGIN_EVENTS       = false
+    LAMBDA_NETWORK_LOGS    = false
+  }
+
+  validation {
+    condition     = alltrue([for k in keys(var.guardduty_features) : contains(["S3_DATA_EVENTS", "EKS_AUDIT_LOGS", "EBS_MALWARE_PROTECTION", "RDS_LOGIN_EVENTS", "LAMBDA_NETWORK_LOGS"], k)])
+    error_message = "guardduty_features keys must be among S3_DATA_EVENTS, EKS_AUDIT_LOGS, EBS_MALWARE_PROTECTION, RDS_LOGIN_EVENTS, LAMBDA_NETWORK_LOGS."
+  }
 }
 
 variable "access_analyzer_name" {

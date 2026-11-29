@@ -8,7 +8,7 @@ Use one module instance per account and region. AWS allows a single Config recor
 ## Modes
 
 - `org`: baseline only. GuardDuty, Security Hub and Access Analyzer are managed organization-wide by the security-org module.
-- `account`: baseline plus a GuardDuty detector (foundational detections only), a Security Hub account with the AWS Foundational Security Best Practices standard for the current region, and an ACCOUNT-type IAM Access Analyzer.
+- `account`: baseline plus a GuardDuty detector (foundational detections only by default; the optional features in `guardduty_features` are all disabled unless you set them true), a Security Hub account with the AWS Foundational Security Best Practices standard for the current region, and an ACCOUNT-type IAM Access Analyzer.
 - `none`: baseline only.
 
 ## Baseline (every mode, each with its own toggle)
@@ -20,7 +20,7 @@ Use one module instance per account and region. AWS allows a single Config recor
 ## Prerequisites
 
 - The Config bucket (normally the organization trail bucket) must already allow delivery from this account.
-- The Config service-linked role `AWSServiceRoleForConfig` must exist. It is referenced by ARN unless `create_config_service_linked_role` is true; set that only when the account has never had Config enabled.
+- The Config service-linked role `AWSServiceRoleForConfig` must exist. The Config API does not create it. It is referenced by ARN unless `create_config_service_linked_role` is true. Set `create_config_service_linked_role = true` on an account that has never used Config, and leave it false (the default) when the role already exists, because creation fails if it does.
 
 This module creates no AWS Backup resources.
 
@@ -85,6 +85,7 @@ No modules.
 | [aws_ebs_default_kms_key.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ebs_default_kms_key) | resource |
 | [aws_ebs_encryption_by_default.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ebs_encryption_by_default) | resource |
 | [aws_guardduty_detector.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_detector) | resource |
+| [aws_guardduty_detector_feature.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_detector_feature) | resource |
 | [aws_iam_service_linked_role.config](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_service_linked_role) | resource |
 | [aws_s3_account_public_access_block.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_account_public_access_block) | resource |
 | [aws_securityhub_account.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/securityhub_account) | resource |
@@ -109,6 +110,7 @@ No modules.
 | <a name="input_enable_config_recorder"></a> [enable\_config\_recorder](#input\_enable\_config\_recorder) | Create the AWS Config recorder, delivery channel and recorder status. | `bool` | `true` | no |
 | <a name="input_enable_ebs_encryption"></a> [enable\_ebs\_encryption](#input\_enable\_ebs\_encryption) | Enable EBS encryption by default in this region. | `bool` | `true` | no |
 | <a name="input_enable_s3_public_access_block"></a> [enable\_s3\_public\_access\_block](#input\_enable\_s3\_public\_access\_block) | Enable S3 account-level Block Public Access with all four settings on. | `bool` | `true` | no |
+| <a name="input_guardduty_features"></a> [guardduty\_features](#input\_guardduty\_features) | Optional GuardDuty features to set in account mode, keyed by feature name. true enables the feature, false disables it. All are disabled by default so only foundational detections run. Runtime Monitoring is not supported here. | `map(bool)` | <pre>{<br/>  "EBS_MALWARE_PROTECTION": false,<br/>  "EKS_AUDIT_LOGS": false,<br/>  "LAMBDA_NETWORK_LOGS": false,<br/>  "RDS_LOGIN_EVENTS": false,<br/>  "S3_DATA_EVENTS": false<br/>}</pre> | no |
 | <a name="input_include_global_resource_types"></a> [include\_global\_resource\_types](#input\_include\_global\_resource\_types) | Record global resource types such as IAM. Set false in every region except the home region. | `bool` | `true` | no |
 | <a name="input_mode"></a> [mode](#input\_mode) | Security service mode. org: baseline only, org-level services come from security-org. account: baseline plus GuardDuty, Security Hub and Access Analyzer in this account. none: baseline only. | `string` | `"org"` | no |
 | <a name="input_recording_frequency"></a> [recording\_frequency](#input\_recording\_frequency) | Config recording frequency, CONTINUOUS or DAILY. | `string` | `"CONTINUOUS"` | no |
