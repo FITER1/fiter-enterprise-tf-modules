@@ -53,3 +53,87 @@ variable "vpc_gateway_endpoints" {
   description = "List of Services to create VPC Gateway Endpoints. Used for Private Clusters"
   default     = []
 }
+
+variable "az_count" {
+  type        = number
+  description = "(Optional) Number of Availability Zones to spread the public, private and database subnet tiers across"
+  default     = 3
+  nullable    = false
+
+  validation {
+    condition     = var.az_count >= 1 && var.az_count == floor(var.az_count)
+    error_message = "az_count must be an integer greater than or equal to 1."
+  }
+}
+
+variable "public_subnet_cidrs" {
+  type        = list(string)
+  description = "(Optional) Explicit CIDR blocks for public subnets, one per AZ. When null, CIDRs are computed from the VPC CIDR"
+  default     = null
+
+  validation {
+    condition     = try(length(var.public_subnet_cidrs) == var.az_count, true)
+    error_message = "public_subnet_cidrs must contain exactly one CIDR per AZ (az_count)."
+  }
+
+  validation {
+    condition     = var.public_subnet_cidrs != null || var.az_count <= 3
+    error_message = "public_subnet_cidrs must be set when az_count is above 3; the computed layout only fits 3 AZs."
+  }
+}
+
+variable "private_subnet_cidrs" {
+  type        = list(string)
+  description = "(Optional) Explicit CIDR blocks for private subnets, one per AZ. When null, CIDRs are computed from the VPC CIDR"
+  default     = null
+
+  validation {
+    condition     = try(length(var.private_subnet_cidrs) == var.az_count, true)
+    error_message = "private_subnet_cidrs must contain exactly one CIDR per AZ (az_count)."
+  }
+
+  validation {
+    condition     = var.private_subnet_cidrs != null || var.az_count <= 3
+    error_message = "private_subnet_cidrs must be set when az_count is above 3; the computed layout only fits 3 AZs."
+  }
+}
+
+variable "database_subnet_cidrs" {
+  type        = list(string)
+  description = "(Optional) Explicit CIDR blocks for isolated database subnets, one per AZ. When null or empty, no database subnets are created"
+  default     = null
+
+  validation {
+    condition     = try(length(var.database_subnet_cidrs) == 0 || length(var.database_subnet_cidrs) == var.az_count, true)
+    error_message = "database_subnet_cidrs must be empty or contain exactly one CIDR per AZ (az_count)."
+  }
+}
+
+variable "one_nat_gateway_per_az" {
+  type        = bool
+  description = "(Optional) Provision a NAT Gateway in each Availability Zone instead of a single shared one. Takes precedence over single_nat_gateway"
+  default     = false
+}
+
+variable "enable_flow_log" {
+  type        = bool
+  description = "(Optional) Enable VPC Flow Logs delivered to CloudWatch Logs (log group and IAM role are created by this module)"
+  default     = false
+}
+
+variable "flow_log_retention_in_days" {
+  type        = number
+  description = "(Optional) Retention period in days for the VPC Flow Logs CloudWatch log group"
+  default     = null
+}
+
+variable "flow_log_traffic_type" {
+  type        = string
+  description = "(Optional) Type of traffic to capture in the flow log: ACCEPT, REJECT or ALL"
+  default     = "ALL"
+
+  validation {
+    condition     = contains(["ACCEPT", "REJECT", "ALL"], var.flow_log_traffic_type)
+    error_message = "flow_log_traffic_type must be ACCEPT, REJECT or ALL."
+  }
+}

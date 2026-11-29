@@ -24,11 +24,22 @@ resource "aws_security_group" "service" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "vpc_ingress" {
+  count             = var.allow_vpc_cidr_ingress ? 1 : 0
   security_group_id = aws_security_group.service.id
   cidr_ipv4         = var.vpc_cidr_block
   from_port         = var.db_port
   ip_protocol       = "tcp"
   to_port           = var.db_port
+}
+
+resource "aws_vpc_security_group_ingress_rule" "sg_ingress" {
+  count                        = length(var.allowed_security_group_ids)
+  security_group_id            = aws_security_group.service.id
+  description                  = "Access from ${var.allowed_security_group_ids[count.index]}"
+  referenced_security_group_id = var.allowed_security_group_ids[count.index]
+  from_port                    = var.db_port
+  ip_protocol                  = "tcp"
+  to_port                      = var.db_port
 }
 
 resource "aws_vpc_security_group_ingress_rule" "access_ingress" {
