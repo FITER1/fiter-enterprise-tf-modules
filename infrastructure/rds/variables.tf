@@ -124,6 +124,12 @@ variable "vpc_cidr_block" {
   type        = string
 }
 
+variable "allow_vpc_cidr_ingress" {
+  description = "Whether to allow ingress to the database from the entire VPC CIDR block"
+  type        = bool
+  default     = true
+}
+
 variable "rds_subnets" {
   description = "VPC Subnets to Deploy RDS In"
   type        = list(string)
@@ -144,6 +150,12 @@ variable "allowed_cidrs" {
     port        = optional(string, null)
   }))
   default = []
+}
+
+variable "allowed_security_group_ids" {
+  description = "Security group IDs allowed to connect to the database; one ingress rule per ID on db_port"
+  type        = list(string)
+  default     = []
 }
 
 variable "db_port" {

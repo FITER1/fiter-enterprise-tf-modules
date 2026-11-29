@@ -50,6 +50,32 @@ module "rds" {
   ]
 }
 
+# --- SG-only ingress (uncomment to restrict database access to specific security groups) ---
+
+# module "rds_sg_only" {
+#   source = "../"
+#
+#   db_identifier  = "example-customer-dev-db-sg-only"
+#   instance_class = "db.t3.medium"
+#   environment    = "dev"
+#
+#   engine               = "mysql"
+#   engine_version       = "8.0"
+#   major_engine_version = "8.0"
+#   rds_family           = "mysql8.0"
+#   db_port              = 3306
+#   initial_db_name      = "appdb"
+#
+#   vpc_id         = module.vpc.vpc_id
+#   vpc_cidr_block = module.vpc.vpc_cidr_block
+#   rds_subnets    = module.vpc.private_subnets
+#
+#   allowed_security_group_ids = ["sg-0123456789abcdef0"]
+#   allow_vpc_cidr_ingress     = false
+#
+#   disable_rds_public_access = true
+# }
+
 # --- RDS from Snapshot (uncomment to use) ---
 
 # module "rds_from_snapshot" {

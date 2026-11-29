@@ -81,6 +81,32 @@ module "rds" {
   ]
 }
 
+# --- SG-only ingress (uncomment to restrict database access to specific security groups) ---
+
+# module "rds_sg_only" {
+#   source = "../"
+#
+#   db_identifier  = "example-customer-dev-db-sg-only"
+#   instance_class = "db.t3.medium"
+#   environment    = "dev"
+#
+#   engine               = "mysql"
+#   engine_version       = "8.0"
+#   major_engine_version = "8.0"
+#   rds_family           = "mysql8.0"
+#   db_port              = 3306
+#   initial_db_name      = "appdb"
+#
+#   vpc_id         = module.vpc.vpc_id
+#   vpc_cidr_block = module.vpc.vpc_cidr_block
+#   rds_subnets    = module.vpc.private_subnets
+#
+#   allowed_security_group_ids = ["sg-0123456789abcdef0"]
+#   allow_vpc_cidr_ingress     = false
+#
+#   disable_rds_public_access = true
+# }
+
 # --- RDS from Snapshot (uncomment to use) ---
 
 # module "rds_from_snapshot" {
@@ -144,6 +170,7 @@ module "rds" {
 | [aws_security_group.service](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group) | resource |
 | [aws_vpc_security_group_egress_rule.egress](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_egress_rule) | resource |
 | [aws_vpc_security_group_ingress_rule.access_ingress](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_ingress_rule) | resource |
+| [aws_vpc_security_group_ingress_rule.sg_ingress](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_ingress_rule) | resource |
 | [aws_vpc_security_group_ingress_rule.vpc_ingress](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_ingress_rule) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_iam_policy_document.ssm_permission](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
@@ -153,7 +180,9 @@ module "rds" {
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
 | <a name="input_allow_major_version_upgrade"></a> [allow\_major\_version\_upgrade](#input\_allow\_major\_version\_upgrade) | Allow Major Version Upgrade for RDS Instance | `bool` | `false` | no |
+| <a name="input_allow_vpc_cidr_ingress"></a> [allow\_vpc\_cidr\_ingress](#input\_allow\_vpc\_cidr\_ingress) | Whether to allow ingress to the database from the entire VPC CIDR block | `bool` | `true` | no |
 | <a name="input_allowed_cidrs"></a> [allowed\_cidrs](#input\_allowed\_cidrs) | Allowed Cidrs in the Database | <pre>list(object({<br/>    name        = string<br/>    ip          = string<br/>    description = string<br/>    port        = optional(string, null)<br/>  }))</pre> | `[]` | no |
+| <a name="input_allowed_security_group_ids"></a> [allowed\_security\_group\_ids](#input\_allowed\_security\_group\_ids) | Security group IDs allowed to connect to the database; one ingress rule per ID on db\_port | `list(string)` | `[]` | no |
 | <a name="input_apply_immediately"></a> [apply\_immediately](#input\_apply\_immediately) | Specifies whether any database modifications are applied immediately, or during the next maintenance window | `bool` | `false` | no |
 | <a name="input_backup_retention_period"></a> [backup\_retention\_period](#input\_backup\_retention\_period) | Number of Days to store Automated backup | `number` | `15` | no |
 | <a name="input_backup_window"></a> [backup\_window](#input\_backup\_window) | Time duration for backup | `string` | `"03:00-06:00"` | no |
