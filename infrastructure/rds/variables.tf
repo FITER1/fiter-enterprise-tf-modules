@@ -156,6 +156,11 @@ variable "allowed_security_group_ids" {
   description = "Security group IDs allowed to connect to the database; one ingress rule per ID on db_port"
   type        = list(string)
   default     = []
+
+  validation {
+    condition     = alltrue([for id in var.allowed_security_group_ids : can(regex("^sg-[0-9a-f]+$", id))])
+    error_message = "Each allowed_security_group_ids entry must be a security group ID (sg-xxxxxxxx)."
+  }
 }
 
 variable "db_port" {

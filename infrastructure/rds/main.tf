@@ -33,10 +33,10 @@ resource "aws_vpc_security_group_ingress_rule" "vpc_ingress" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "sg_ingress" {
-  for_each                     = toset(var.allowed_security_group_ids)
+  count                        = length(var.allowed_security_group_ids)
   security_group_id            = aws_security_group.service.id
-  description                  = "Access from ${each.value}"
-  referenced_security_group_id = each.value
+  description                  = "Access from ${var.allowed_security_group_ids[count.index]}"
+  referenced_security_group_id = var.allowed_security_group_ids[count.index]
   from_port                    = var.db_port
   ip_protocol                  = "tcp"
   to_port                      = var.db_port
