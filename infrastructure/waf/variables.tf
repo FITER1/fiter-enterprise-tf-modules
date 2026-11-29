@@ -1,6 +1,11 @@
 variable "name" {
   description = "Name of the web ACL; also used for metric names and the log group suffix."
   type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]{1,80}$", var.name))
+    error_message = "name must be 1-80 characters of letters, digits, hyphens or underscores."
+  }
 }
 
 variable "description" {
@@ -30,6 +35,16 @@ variable "managed_rule_groups" {
     { name = "AWSManagedRulesKnownBadInputsRuleSet", priority = 20 },
     { name = "AWSManagedRulesAmazonIpReputationList", priority = 30 },
   ]
+
+  validation {
+    condition     = length(distinct(var.managed_rule_groups[*].priority)) == length(var.managed_rule_groups)
+    error_message = "managed_rule_groups priorities must be unique."
+  }
+
+  validation {
+    condition     = length(distinct(var.managed_rule_groups[*].name)) == length(var.managed_rule_groups)
+    error_message = "managed_rule_groups names must be unique."
+  }
 
   validation {
     condition     = alltrue([for g in var.managed_rule_groups : contains(["none", "count"], g.override_action)])
@@ -68,6 +83,11 @@ variable "rate_limit_priority" {
   description = "Priority of the rate rule. null places it after the highest managed rule group priority."
   type        = number
   default     = null
+
+  validation {
+    condition     = var.rate_limit_priority == null || !contains(var.managed_rule_groups[*].priority, var.rate_limit_priority)
+    error_message = "rate_limit_priority must not equal any managed_rule_groups priority."
+  }
 }
 
 variable "enable_logging" {
