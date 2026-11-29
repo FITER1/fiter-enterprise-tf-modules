@@ -75,6 +75,11 @@ variable "public_subnet_cidrs" {
     condition     = try(length(var.public_subnet_cidrs) == var.az_count, true)
     error_message = "public_subnet_cidrs must contain exactly one CIDR per AZ (az_count)."
   }
+
+  validation {
+    condition     = var.public_subnet_cidrs != null || var.az_count <= 3
+    error_message = "public_subnet_cidrs must be set when az_count is above 3; the computed layout only fits 3 AZs."
+  }
 }
 
 variable "private_subnet_cidrs" {
@@ -85,6 +90,11 @@ variable "private_subnet_cidrs" {
   validation {
     condition     = try(length(var.private_subnet_cidrs) == var.az_count, true)
     error_message = "private_subnet_cidrs must contain exactly one CIDR per AZ (az_count)."
+  }
+
+  validation {
+    condition     = var.private_subnet_cidrs != null || var.az_count <= 3
+    error_message = "private_subnet_cidrs must be set when az_count is above 3; the computed layout only fits 3 AZs."
   }
 }
 
