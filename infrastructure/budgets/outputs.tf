@@ -1,0 +1,22 @@
+output "budget_names" {
+  description = "Map of budget key to budget name. The organization budget has the key `organization`."
+  value       = { for k, v in aws_budgets_budget.this : k => v.name }
+}
+
+output "budget_ids" {
+  description = "Map of budget key to budget ID. The organization budget has the key `organization`."
+  value       = { for k, v in aws_budgets_budget.this : k => v.id }
+}
+
+output "anomaly_monitor_arn" {
+  description = "ARN of the SERVICE anomaly monitor, or null when anomaly detection is off."
+  value       = one(aws_ce_anomaly_monitor.this[*].arn)
+}
+
+output "anomaly_subscription_arns" {
+  description = "Map of anomaly subscription ARNs keyed by `sns` and `email`; only the created subscriptions are present."
+  value = merge(
+    { for s in aws_ce_anomaly_subscription.sns : "sns" => s.arn },
+    { for s in aws_ce_anomaly_subscription.email : "email" => s.arn }
+  )
+}
