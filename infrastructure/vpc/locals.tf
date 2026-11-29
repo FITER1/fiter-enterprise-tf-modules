@@ -1,6 +1,6 @@
 locals {
   name = "${var.customer}-${var.environment}-vpc"
-  azs  = slice(data.aws_availability_zones.available.names, 0, 3)
+  azs  = slice(data.aws_availability_zones.available.names, 0, var.az_count)
 
   private_tag = {
     "kubernetes.io/role/internal-elb" = 1

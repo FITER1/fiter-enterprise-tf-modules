@@ -37,3 +37,13 @@ output "nat_public_ips" {
   value       = module.vpc.nat_public_ips
   description = "Public IPs of the NAT Gateways"
 }
+
+output "database_subnets" {
+  value       = module.vpc.database_subnets
+  description = "List of IDs of database subnets (empty when no database tier is used)"
+}
+
+output "database_route_table_ids" {
+  value       = module.vpc.database_route_table_ids
+  description = "Route Table ID's for the Database subnets (falls back to the private route tables when no database tier is used)"
+}
