@@ -153,13 +153,18 @@ variable "allowed_cidrs" {
 }
 
 variable "allowed_security_group_ids" {
-  description = "Security group IDs allowed to connect to the database; one ingress rule per ID on db_port"
+  description = "Security group IDs allowed to connect to the database; one ingress rule per ID on db_port. Order-sensitive: append new IDs"
   type        = list(string)
   default     = []
 
   validation {
     condition     = alltrue([for id in var.allowed_security_group_ids : can(regex("^sg-[0-9a-f]+$", id))])
     error_message = "Each allowed_security_group_ids entry must be a security group ID (sg-xxxxxxxx)."
+  }
+
+  validation {
+    condition     = length(distinct(var.allowed_security_group_ids)) == length(var.allowed_security_group_ids)
+    error_message = "allowed_security_group_ids must not contain duplicates."
   }
 }
 
