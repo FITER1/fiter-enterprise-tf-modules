@@ -12,7 +12,9 @@
  * | `region_allowlist` | `false` | Denies everything except global services outside `allowed_regions`. `allowed_regions` is required when enabled. |
  * | `deny_root_actions` | `true` | Denies every action to the root user of member accounts. |
  *
- * `exempt_principal_arns` (default `OrganizationAccountAccessRole`) is applied as an `ArnNotLike` condition on `aws:PrincipalArn` to the first three built-ins. It is never applied to `deny_root_actions`. Add your security and deployment automation roles to it.
+ * `exempt_principal_arns` (default `OrganizationAccountAccessRole`) is applied as an `ArnNotLike` condition on `aws:PrincipalArn` to the first three built-ins. It is never applied to `deny_root_actions`. Add your security and deployment automation roles to it: `protect_security_services` also denies in-place updates (for example `guardduty:UpdateDetector`, `cloudtrail:UpdateTrail`), so any role that changes or destroys the security baseline must be exempt.
+ *
+ * `deny_root_actions` has no exemption. Recovery that needs member-account root means detaching or disabling the policy from the management account first. Test centralized root access (`sts:AssumeRoot`) against it in Development before relying on it.
  *
  * `custom_policies` adds further policies keyed by name. Every policy is attached to every ID in `target_ids`. Each policy document must be at most 5120 characters; the module fails the plan otherwise.
  *
