@@ -19,7 +19,7 @@ Reference mode cannot enable anything. The existing organization must already ha
 - trusted service access for every principal in `service_access_principals` and `extra_service_access_principals`
 - an OU named `workloads_ou_name` directly under the root (or under `workloads_ou_parent_id`)
 
-A missing principal or policy type fails the plan with a postcondition on the organization data source.
+A missing principal or policy type, or an `account_ids` value that is not an account in the organization, fails the plan with a postcondition on the organization data source.
 
 ## Account removal
 

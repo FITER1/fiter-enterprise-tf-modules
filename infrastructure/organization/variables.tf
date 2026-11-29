@@ -66,6 +66,11 @@ variable "account_ids" {
   description = "Existing member account IDs keyed by the same identifiers as `member_accounts` (reference mode). Ignored in create mode."
   type        = map(string)
   default     = {}
+
+  validation {
+    condition     = alltrue([for id in values(var.account_ids) : can(regex("^[0-9]{12}$", id))])
+    error_message = "account_ids values must be 12-digit AWS account IDs."
+  }
 }
 
 variable "tags" {
