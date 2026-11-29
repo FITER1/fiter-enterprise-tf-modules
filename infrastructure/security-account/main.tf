@@ -38,6 +38,13 @@ data "aws_region" "current" {
 }
 
 locals {
+  guardduty_features = merge({
+    S3_DATA_EVENTS         = false
+    EKS_AUDIT_LOGS         = false
+    EBS_MALWARE_PROTECTION = false
+    RDS_LOGIN_EVENTS       = false
+    LAMBDA_NETWORK_LOGS    = false
+  }, var.guardduty_features)
   account_mode    = var.create && var.mode == "account"
   config_enabled  = var.create && var.enable_config_recorder
   partition       = one(data.aws_partition.current[*].partition)
@@ -122,7 +129,7 @@ resource "aws_guardduty_detector" "this" {
 }
 
 resource "aws_guardduty_detector_feature" "this" {
-  for_each = local.account_mode ? var.guardduty_features : {}
+  for_each = local.account_mode ? local.guardduty_features : {}
 
   detector_id = aws_guardduty_detector.this[0].id
   name        = each.key

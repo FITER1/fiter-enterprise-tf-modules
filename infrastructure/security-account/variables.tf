@@ -103,15 +103,9 @@ variable "ebs_default_kms_key_arn" {
 }
 
 variable "guardduty_features" {
-  description = "Optional GuardDuty features to set in account mode, keyed by feature name. true enables the feature, false disables it. All are disabled by default so only foundational detections run. Runtime Monitoring is not supported here."
+  description = "Optional GuardDuty features to enable in account mode, keyed by feature name (S3_DATA_EVENTS, EKS_AUDIT_LOGS, EBS_MALWARE_PROTECTION, RDS_LOGIN_EVENTS, LAMBDA_NETWORK_LOGS). true enables the feature. Omitted features are disabled, so only foundational detections run by default. Runtime Monitoring is not supported here."
   type        = map(bool)
-  default = {
-    S3_DATA_EVENTS         = false
-    EKS_AUDIT_LOGS         = false
-    EBS_MALWARE_PROTECTION = false
-    RDS_LOGIN_EVENTS       = false
-    LAMBDA_NETWORK_LOGS    = false
-  }
+  default     = {}
 
   validation {
     condition     = alltrue([for k in keys(var.guardduty_features) : contains(["S3_DATA_EVENTS", "EKS_AUDIT_LOGS", "EBS_MALWARE_PROTECTION", "RDS_LOGIN_EVENTS", "LAMBDA_NETWORK_LOGS"], k)])
