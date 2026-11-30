@@ -19,18 +19,24 @@
  *
  * CloudTrail may write `AWSLogs/<management-account-id>/*` and `AWSLogs/<organization-id>/*` and read the bucket ACL, only when `aws:SourceArn` is the trail ARN and `s3:x-amz-acl` is `bucket-owner-full-control`. The key policy grants the account root full access, lets CloudTrail generate data keys for the trail ARN, and lets principals in the organization decrypt only when they are listed in `log_reader_principal_arns`.
  *
+ * `log_reader_principal_arns` grants KMS decrypt only. A reader in another account also needs read access to the bucket, granted separately in the bucket policy or by the reader's own IAM policy together with a bucket policy statement. A literal `*` entry is rejected.
+ *
+ * ## S3 Bucket Key
+ *
+ * The bucket uses an S3 Bucket Key with SSE-KMS. The identity that creates or updates the trail needs `kms:Decrypt` on the key (see the CloudTrail KMS documentation), so grant it on the key policy or through an IAM policy when that identity is not the account root.
+ *
  * ## Bring your own key
  *
  * With `kms_key_arn` set no key is created. The key policy this module would apply is exposed as the `kms_key_policy_json` output so it can be merged into the existing key policy.
  *
  * ## AWS Config delivery
  *
- * With `config_delivery_enabled = true` the bucket and the key also accept AWS Config delivery from any account in the organization under the `config/` prefix, so a Config recorder can deliver to this bucket with `s3_key_prefix = "config"`:
+ * With `config_delivery_enabled = true` the bucket and the key also accept AWS Config delivery from the accounts listed in `config_source_account_ids` (required and non-empty when delivery is enabled) under the `config/` prefix, so a Config recorder can deliver to this bucket with `s3_key_prefix = "config"`. The scaffolder passes the workload account IDs.
  *
- * - Bucket: `config.amazonaws.com` may call `s3:GetBucketAcl` and `s3:ListBucket` on the bucket and `s3:PutObject` on `config/AWSLogs/*` with `s3:x-amz-acl = bucket-owner-full-control`, all conditioned on `aws:SourceOrgID`.
- * - Key: `config.amazonaws.com` may call `kms:GenerateDataKey*` and `kms:Decrypt`, conditioned on `aws:SourceOrgID`.
+ * - Bucket: `config.amazonaws.com` may call `s3:GetBucketAcl` and `s3:ListBucket` on the bucket, and `s3:PutObject` on `config/AWSLogs/<account-id>/Config/*` for each listed account with `s3:x-amz-acl = bucket-owner-full-control`, all conditioned on `aws:SourceAccount` being one of the listed accounts.
+ * - Key: `config.amazonaws.com` may call `kms:GenerateDataKey` and `kms:Decrypt`, conditioned on `aws:SourceAccount` being one of the listed accounts.
  *
- * The grants are made to the `config.amazonaws.com` service principal, not to the `AWSServiceRoleForConfig` role or to each recorder role. See `config_s3_key_prefix` for the prefix to use.
+ * These are the conditions the AWS Config documentation prescribes for the S3 bucket and KMS key policies. `aws:SourceOrgID` is not used for Config. The grants are made to the `config.amazonaws.com` service principal, not to the `AWSServiceRoleForConfig` role or to each recorder role. A new account must be added to `config_source_account_ids` before its recorder can deliver. See `config_s3_key_prefix` for the prefix to use.
  */
 
 data "aws_caller_identity" "current" {
@@ -93,18 +99,18 @@ locals {
         Principal = { Service = "config.amazonaws.com" }
         Action    = ["s3:GetBucketAcl", "s3:ListBucket"]
         Resource  = local.bucket_arn
-        Condition = { StringEquals = { "aws:SourceOrgID" = var.organization_id } }
+        Condition = { StringEquals = { "aws:SourceAccount" = var.config_source_account_ids } }
       },
       {
         Sid       = "AWSConfigBucketDelivery"
         Effect    = "Allow"
         Principal = { Service = "config.amazonaws.com" }
         Action    = "s3:PutObject"
-        Resource  = "${local.bucket_arn}/${local.config_prefix}/AWSLogs/*"
+        Resource  = [for a in var.config_source_account_ids : "${local.bucket_arn}/${local.config_prefix}/AWSLogs/${a}/Config/*"]
         Condition = {
           StringEquals = {
-            "aws:SourceOrgID" = var.organization_id
-            "s3:x-amz-acl"    = "bucket-owner-full-control"
+            "aws:SourceAccount" = var.config_source_account_ids
+            "s3:x-amz-acl"      = "bucket-owner-full-control"
           }
         }
       },
@@ -163,9 +169,9 @@ locals {
         Sid       = "AllowConfigDelivery"
         Effect    = "Allow"
         Principal = { Service = "config.amazonaws.com" }
-        Action    = ["kms:GenerateDataKey*", "kms:Decrypt"]
+        Action    = ["kms:GenerateDataKey", "kms:Decrypt"]
         Resource  = "*"
-        Condition = { StringEquals = { "aws:SourceOrgID" = var.organization_id } }
+        Condition = { StringEquals = { "aws:SourceAccount" = var.config_source_account_ids } }
       },
     ] : s if var.config_delivery_enabled],
   )

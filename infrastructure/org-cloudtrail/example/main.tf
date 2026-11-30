@@ -21,7 +21,8 @@ module "org_cloudtrail" {
 
   log_reader_principal_arns = ["arn:aws:iam::123456789012:role/audit-reader"]
 
-  config_delivery_enabled = true
+  config_delivery_enabled   = true
+  config_source_account_ids = ["111111111111", "222222222222"]
 
   tags = {
     Environment = "management"

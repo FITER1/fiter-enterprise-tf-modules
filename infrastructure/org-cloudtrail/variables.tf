@@ -9,13 +9,13 @@ variable "name" {
   type        = string
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$", var.name))
-    error_message = "name must be 3 to 128 characters of letters, numbers, periods, underscores and hyphens, starting with a letter or number."
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{1,44}$", var.name))
+    error_message = "name must be 2 to 45 characters of lowercase letters, numbers and hyphens, starting with a letter or number. It is used in the KMS alias and the default bucket name."
   }
 }
 
 variable "organization_id" {
-  description = "ID of the AWS Organization (o-xxxxxxxxxx). Pass a literal or the organization module output. Used for the delivery prefix and the aws:PrincipalOrgID and aws:SourceOrgID conditions."
+  description = "ID of the AWS Organization (o-xxxxxxxxxx). Pass a literal or the organization module output. Used for the delivery prefix and the aws:PrincipalOrgID condition."
   type        = string
 
   validation {
@@ -43,6 +43,11 @@ variable "log_retention_days" {
   validation {
     condition     = var.log_retention_days >= 1 && floor(var.log_retention_days) == var.log_retention_days
     error_message = "log_retention_days must be a whole number of days, at least 1."
+  }
+
+  validation {
+    condition     = alltrue([for t in var.log_transitions : var.log_retention_days > t.days])
+    error_message = "log_retention_days must be greater than the largest log_transitions days."
   }
 }
 
@@ -79,15 +84,36 @@ variable "kms_deletion_window_in_days" {
 }
 
 variable "log_reader_principal_arns" {
-  description = "ARNs (wildcards allowed) of principals in the organization allowed to decrypt the logs. Empty means no decrypt grant beyond the account root."
+  description = "ARNs (wildcards allowed, but not a bare `*`) of principals in the organization allowed to decrypt the logs. This grants KMS decrypt only: readers in other accounts also need bucket read access. Empty means no decrypt grant beyond the account root."
   type        = list(string)
   default     = []
+
+  validation {
+    condition     = !contains([for a in var.log_reader_principal_arns : trimspace(a)], "*")
+    error_message = "log_reader_principal_arns must not contain a bare \"*\"."
+  }
 }
 
 variable "config_delivery_enabled" {
-  description = "Allow AWS Config in any organization account to deliver to this bucket under the `config/` prefix and use the key."
+  description = "Allow AWS Config in the accounts listed in config_source_account_ids to deliver to this bucket under the `config/` prefix and use the key."
   type        = bool
   default     = false
+}
+
+variable "config_source_account_ids" {
+  description = "12-digit IDs of the accounts whose AWS Config may deliver to the bucket and use the key (aws:SourceAccount). Required and non-empty when config_delivery_enabled is true."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for a in var.config_source_account_ids : can(regex("^[0-9]{12}$", a))])
+    error_message = "config_source_account_ids entries must be 12-digit AWS account IDs."
+  }
+
+  validation {
+    condition     = !var.config_delivery_enabled || length(var.config_source_account_ids) > 0
+    error_message = "config_source_account_ids must not be empty when config_delivery_enabled is true."
+  }
 }
 
 variable "tags" {

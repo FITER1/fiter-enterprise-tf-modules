@@ -19,18 +19,24 @@ Creates the organization-wide CloudTrail trail with its log bucket and KMS key. 
 
 CloudTrail may write `AWSLogs/<management-account-id>/*` and `AWSLogs/<organization-id>/*` and read the bucket ACL, only when `aws:SourceArn` is the trail ARN and `s3:x-amz-acl` is `bucket-owner-full-control`. The key policy grants the account root full access, lets CloudTrail generate data keys for the trail ARN, and lets principals in the organization decrypt only when they are listed in `log_reader_principal_arns`.
 
+`log_reader_principal_arns` grants KMS decrypt only. A reader in another account also needs read access to the bucket, granted separately in the bucket policy or by the reader's own IAM policy together with a bucket policy statement. A literal `*` entry is rejected.
+
+## S3 Bucket Key
+
+The bucket uses an S3 Bucket Key with SSE-KMS. The identity that creates or updates the trail needs `kms:Decrypt` on the key (see the CloudTrail KMS documentation), so grant it on the key policy or through an IAM policy when that identity is not the account root.
+
 ## Bring your own key
 
 With `kms_key_arn` set no key is created. The key policy this module would apply is exposed as the `kms_key_policy_json` output so it can be merged into the existing key policy.
 
 ## AWS Config delivery
 
-With `config_delivery_enabled = true` the bucket and the key also accept AWS Config delivery from any account in the organization under the `config/` prefix, so a Config recorder can deliver to this bucket with `s3_key_prefix = "config"`:
+With `config_delivery_enabled = true` the bucket and the key also accept AWS Config delivery from the accounts listed in `config_source_account_ids` (required and non-empty when delivery is enabled) under the `config/` prefix, so a Config recorder can deliver to this bucket with `s3_key_prefix = "config"`. The scaffolder passes the workload account IDs.
 
-- Bucket: `config.amazonaws.com` may call `s3:GetBucketAcl` and `s3:ListBucket` on the bucket and `s3:PutObject` on `config/AWSLogs/*` with `s3:x-amz-acl = bucket-owner-full-control`, all conditioned on `aws:SourceOrgID`.
-- Key: `config.amazonaws.com` may call `kms:GenerateDataKey*` and `kms:Decrypt`, conditioned on `aws:SourceOrgID`.
+- Bucket: `config.amazonaws.com` may call `s3:GetBucketAcl` and `s3:ListBucket` on the bucket, and `s3:PutObject` on `config/AWSLogs/<account-id>/Config/*` for each listed account with `s3:x-amz-acl = bucket-owner-full-control`, all conditioned on `aws:SourceAccount` being one of the listed accounts.
+- Key: `config.amazonaws.com` may call `kms:GenerateDataKey` and `kms:Decrypt`, conditioned on `aws:SourceAccount` being one of the listed accounts.
 
-The grants are made to the `config.amazonaws.com` service principal, not to the `AWSServiceRoleForConfig` role or to each recorder role. See `config_s3_key_prefix` for the prefix to use.
+These are the conditions the AWS Config documentation prescribes for the S3 bucket and KMS key policies. `aws:SourceOrgID` is not used for Config. The grants are made to the `config.amazonaws.com` service principal, not to the `AWSServiceRoleForConfig` role or to each recorder role. A new account must be added to `config_source_account_ids` before its recorder can deliver. See `config_s3_key_prefix` for the prefix to use.
 
 ## Requirements
 
@@ -72,7 +78,8 @@ module "org_cloudtrail" {
 
   log_reader_principal_arns = ["arn:aws:iam::123456789012:role/audit-reader"]
 
-  config_delivery_enabled = true
+  config_delivery_enabled   = true
+  config_source_account_ids = ["111111111111", "222222222222"]
 
   tags = {
     Environment = "management"
@@ -110,17 +117,18 @@ output "config_delivery_target" {
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
 | <a name="input_bucket_name"></a> [bucket\_name](#input\_bucket\_name) | Name of the log bucket. Defaults to `<name>-logs-<management-account-id>`. | `string` | `null` | no |
-| <a name="input_config_delivery_enabled"></a> [config\_delivery\_enabled](#input\_config\_delivery\_enabled) | Allow AWS Config in any organization account to deliver to this bucket under the `config/` prefix and use the key. | `bool` | `false` | no |
+| <a name="input_config_delivery_enabled"></a> [config\_delivery\_enabled](#input\_config\_delivery\_enabled) | Allow AWS Config in the accounts listed in config\_source\_account\_ids to deliver to this bucket under the `config/` prefix and use the key. | `bool` | `false` | no |
+| <a name="input_config_source_account_ids"></a> [config\_source\_account\_ids](#input\_config\_source\_account\_ids) | 12-digit IDs of the accounts whose AWS Config may deliver to the bucket and use the key (aws:SourceAccount). Required and non-empty when config\_delivery\_enabled is true. | `list(string)` | `[]` | no |
 | <a name="input_create"></a> [create](#input\_create) | Master toggle. When false the module plans no resources and outputs are null or empty. | `bool` | `true` | no |
 | <a name="input_force_destroy"></a> [force\_destroy](#input\_force\_destroy) | Allow Terraform to delete the log bucket while it still holds objects. Keep false for audit logs. | `bool` | `false` | no |
 | <a name="input_kms_deletion_window_in_days"></a> [kms\_deletion\_window\_in\_days](#input\_kms\_deletion\_window\_in\_days) | Waiting period before the module-created KMS key is deleted. | `number` | `30` | no |
 | <a name="input_kms_key_arn"></a> [kms\_key\_arn](#input\_kms\_key\_arn) | ARN of an existing KMS key to encrypt the trail and bucket. When null the module creates a key. The key policy must grant what the `kms_key_policy_json` output renders. | `string` | `null` | no |
-| <a name="input_log_reader_principal_arns"></a> [log\_reader\_principal\_arns](#input\_log\_reader\_principal\_arns) | ARNs (wildcards allowed) of principals in the organization allowed to decrypt the logs. Empty means no decrypt grant beyond the account root. | `list(string)` | `[]` | no |
+| <a name="input_log_reader_principal_arns"></a> [log\_reader\_principal\_arns](#input\_log\_reader\_principal\_arns) | ARNs (wildcards allowed, but not a bare `*`) of principals in the organization allowed to decrypt the logs. This grants KMS decrypt only: readers in other accounts also need bucket read access. Empty means no decrypt grant beyond the account root. | `list(string)` | `[]` | no |
 | <a name="input_log_retention_days"></a> [log\_retention\_days](#input\_log\_retention\_days) | Days after which log objects expire. Required, no default: retention is a compliance decision. | `number` | n/a | yes |
 | <a name="input_log_transitions"></a> [log\_transitions](#input\_log\_transitions) | Storage class transitions applied to log objects. | <pre>list(object({<br/>    days          = number<br/>    storage_class = string<br/>  }))</pre> | <pre>[<br/>  {<br/>    "days": 90,<br/>    "storage_class": "GLACIER"<br/>  }<br/>]</pre> | no |
 | <a name="input_name"></a> [name](#input\_name) | Name of the trail. Also the prefix of the default bucket name and the KMS alias. | `string` | n/a | yes |
 | <a name="input_noncurrent_version_expiration_days"></a> [noncurrent\_version\_expiration\_days](#input\_noncurrent\_version\_expiration\_days) | Days after which noncurrent object versions expire. | `number` | `30` | no |
-| <a name="input_organization_id"></a> [organization\_id](#input\_organization\_id) | ID of the AWS Organization (o-xxxxxxxxxx). Pass a literal or the organization module output. Used for the delivery prefix and the aws:PrincipalOrgID and aws:SourceOrgID conditions. | `string` | n/a | yes |
+| <a name="input_organization_id"></a> [organization\_id](#input\_organization\_id) | ID of the AWS Organization (o-xxxxxxxxxx). Pass a literal or the organization module output. Used for the delivery prefix and the aws:PrincipalOrgID condition. | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags applied to every taggable resource. | `map(string)` | `{}` | no |
 
 ## Outputs
