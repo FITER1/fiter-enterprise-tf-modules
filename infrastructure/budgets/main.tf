@@ -12,7 +12,9 @@
  *
  * ## Anomaly detection
  *
- * When `anomaly_detection_enabled` is true (default) the module creates a `DIMENSIONAL` anomaly monitor on `SERVICE` and subscriptions that alert when the total anomaly impact is greater than or equal to `anomaly_threshold_usd` (required, no default).
+ * When `anomaly_detection_enabled` is true (default) the module creates a `DIMENSIONAL` anomaly monitor on `SERVICE` (unless `anomaly_monitor_arn` is set) and subscriptions that alert when the total anomaly impact is greater than or equal to `anomaly_threshold_usd` (required, no default).
+ *
+ * AWS allows exactly one AWS-services monitor per account (non-adjustable quota). Accounts that enabled Cost Explorer on or after 2023-03-27 already have an auto-created `Default-Services-Monitor`; for those, pass its ARN in `anomaly_monitor_arn` (`aws ce get-anomaly-monitors`) so the module reuses it instead of creating a second one. At least one subscriber (email or SNS) is required when anomaly detection is enabled.
  *
  * Cost Explorer allows the `IMMEDIATE` frequency only for SNS subscribers, and email subscribers only with `DAILY` or `WEEKLY`. The module therefore creates:
  *
@@ -29,6 +31,8 @@ locals {
   anomaly_enabled = var.create && var.anomaly_detection_enabled
   email_enabled   = length(var.subscriber_emails) > 0
   sns_enabled     = var.sns_topic_arn != null
+  create_monitor  = local.anomaly_enabled && var.anomaly_monitor_arn == null
+  monitor_arn     = var.anomaly_monitor_arn != null ? var.anomaly_monitor_arn : one(aws_ce_anomaly_monitor.this[*].arn)
 
   budgets = merge(
     { organization = { name = var.name, limit_amount = var.limit_amount, account_id = null } },
@@ -70,7 +74,7 @@ resource "aws_budgets_budget" "this" {
 }
 
 resource "aws_ce_anomaly_monitor" "this" {
-  count = local.anomaly_enabled ? 1 : 0
+  count = local.create_monitor ? 1 : 0
 
   name              = "${var.name}-service"
   monitor_type      = "DIMENSIONAL"
@@ -83,7 +87,7 @@ resource "aws_ce_anomaly_subscription" "sns" {
 
   name             = "${var.name}-sns"
   frequency        = "IMMEDIATE"
-  monitor_arn_list = [aws_ce_anomaly_monitor.this[0].arn]
+  monitor_arn_list = [local.monitor_arn]
   tags             = var.tags
 
   subscriber {
@@ -105,7 +109,7 @@ resource "aws_ce_anomaly_subscription" "email" {
 
   name             = "${var.name}-email"
   frequency        = "DAILY"
-  monitor_arn_list = [aws_ce_anomaly_monitor.this[0].arn]
+  monitor_arn_list = [local.monitor_arn]
   tags             = var.tags
 
   dynamic "subscriber" {
