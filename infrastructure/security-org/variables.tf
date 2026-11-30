@@ -34,14 +34,13 @@ variable "enable_access_analyzer" {
 }
 
 variable "guardduty_features" {
-  description = "Optional GuardDuty protection plans mapped to their organization auto-enable mode (NEW, ALL or NONE). Every plan defaults to NONE so only foundational detection is on."
+  description = "Optional GuardDuty protection plans (S3_DATA_EVENTS, EKS_AUDIT_LOGS, EBS_MALWARE_PROTECTION, RDS_LOGIN_EVENTS, LAMBDA_NETWORK_LOGS) mapped to their organization auto-enable mode (NEW, ALL or NONE). Omitted plans are NONE, so only foundational detection is on by default."
   type        = map(string)
-  default = {
-    S3_DATA_EVENTS         = "NONE"
-    EKS_AUDIT_LOGS         = "NONE"
-    EBS_MALWARE_PROTECTION = "NONE"
-    RDS_LOGIN_EVENTS       = "NONE"
-    LAMBDA_NETWORK_LOGS    = "NONE"
+  default     = {}
+
+  validation {
+    condition     = alltrue([for k in keys(var.guardduty_features) : contains(["S3_DATA_EVENTS", "EKS_AUDIT_LOGS", "EBS_MALWARE_PROTECTION", "RDS_LOGIN_EVENTS", "LAMBDA_NETWORK_LOGS"], k)])
+    error_message = "guardduty_features keys must be among S3_DATA_EVENTS, EKS_AUDIT_LOGS, EBS_MALWARE_PROTECTION, RDS_LOGIN_EVENTS, LAMBDA_NETWORK_LOGS."
   }
 
   validation {

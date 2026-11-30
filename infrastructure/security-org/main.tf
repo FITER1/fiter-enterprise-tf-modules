@@ -4,7 +4,7 @@
  * Organization-wide GuardDuty, Security Hub and IAM Access Analyzer through a delegated administrator.
  *
  * - Takes two provider aliases: `aws.management` registers the delegated administrator, `aws.admin` holds the admin-side configuration. Pass the same provider twice when the administrator is the management account (default).
- * - GuardDuty: organization admin, detector and auto-enable `ALL`. Optional protection plans are an opt-in map that defaults off.
+ * - GuardDuty: organization admin, detector and auto-enable `ALL`. Optional protection plans are an opt-in map that defaults off and drives both the administrator's own detector features and the member auto-enable mode.
  * - Security Hub: organization admin, home-region finding aggregator and CENTRAL configuration with one AWS Foundational Security Best Practices policy associated to the target root or OU.
  * - Access Analyzer: delegated administrator (skipped for the management account, which cannot be delegated) and an ORGANIZATION analyzer.
  * - Creates no AWS Config recorder; recorders are per member account.
@@ -41,6 +41,13 @@ data "aws_partition" "admin" {
 }
 
 locals {
+  guardduty_features = merge({
+    S3_DATA_EVENTS         = "NONE"
+    EKS_AUDIT_LOGS         = "NONE"
+    EBS_MALWARE_PROTECTION = "NONE"
+    RDS_LOGIN_EVENTS       = "NONE"
+    LAMBDA_NETWORK_LOGS    = "NONE"
+  }, var.guardduty_features)
   management_account_id = try(data.aws_caller_identity.management[0].account_id, null)
   admin_account_id      = var.admin_account_id != null ? var.admin_account_id : local.management_account_id
   admin_is_management   = local.admin_account_id == local.management_account_id
@@ -92,6 +99,15 @@ resource "aws_guardduty_detector" "this" {
   depends_on = [data.aws_caller_identity.admin]
 }
 
+resource "aws_guardduty_detector_feature" "this" {
+  provider = aws.admin
+  for_each = local.guardduty_enabled ? local.guardduty_features : {}
+
+  detector_id = aws_guardduty_detector.this[0].id
+  name        = each.key
+  status      = each.value == "NONE" ? "DISABLED" : "ENABLED"
+}
+
 resource "aws_guardduty_organization_configuration" "this" {
   provider = aws.admin
   count    = local.guardduty_enabled ? 1 : 0
@@ -104,7 +120,7 @@ resource "aws_guardduty_organization_configuration" "this" {
 
 resource "aws_guardduty_organization_configuration_feature" "this" {
   provider = aws.admin
-  for_each = local.guardduty_enabled ? var.guardduty_features : {}
+  for_each = local.guardduty_enabled ? local.guardduty_features : {}
 
   detector_id = aws_guardduty_detector.this[0].id
   name        = each.key

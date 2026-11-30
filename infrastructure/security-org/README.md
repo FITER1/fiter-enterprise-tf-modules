@@ -4,7 +4,7 @@
 Organization-wide GuardDuty, Security Hub and IAM Access Analyzer through a delegated administrator.
 
 - Takes two provider aliases: `aws.management` registers the delegated administrator, `aws.admin` holds the admin-side configuration. Pass the same provider twice when the administrator is the management account (default).
-- GuardDuty: organization admin, detector and auto-enable `ALL`. Optional protection plans are an opt-in map that defaults off.
+- GuardDuty: organization admin, detector and auto-enable `ALL`. Optional protection plans are an opt-in map that defaults off and drives both the administrator's own detector features and the member auto-enable mode.
 - Security Hub: organization admin, home-region finding aggregator and CENTRAL configuration with one AWS Foundational Security Best Practices policy associated to the target root or OU.
 - Access Analyzer: delegated administrator (skipped for the management account, which cannot be delegated) and an ORGANIZATION analyzer.
 - Creates no AWS Config recorder; recorders are per member account.
@@ -66,6 +66,7 @@ No modules.
 |------|------|
 | [aws_accessanalyzer_analyzer.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/accessanalyzer_analyzer) | resource |
 | [aws_guardduty_detector.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_detector) | resource |
+| [aws_guardduty_detector_feature.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_detector_feature) | resource |
 | [aws_guardduty_organization_admin_account.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_organization_admin_account) | resource |
 | [aws_guardduty_organization_configuration.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_organization_configuration) | resource |
 | [aws_guardduty_organization_configuration_feature.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/guardduty_organization_configuration_feature) | resource |
@@ -91,7 +92,7 @@ No modules.
 | <a name="input_enable_access_analyzer"></a> [enable\_access\_analyzer](#input\_enable\_access\_analyzer) | Configure Access Analyzer delegated administration and an ORGANIZATION analyzer. | `bool` | `true` | no |
 | <a name="input_enable_guardduty"></a> [enable\_guardduty](#input\_enable\_guardduty) | Configure GuardDuty delegated administration and organization auto-enable. | `bool` | `true` | no |
 | <a name="input_enable_securityhub"></a> [enable\_securityhub](#input\_enable\_securityhub) | Configure Security Hub delegated administration with CENTRAL configuration. | `bool` | `true` | no |
-| <a name="input_guardduty_features"></a> [guardduty\_features](#input\_guardduty\_features) | Optional GuardDuty protection plans mapped to their organization auto-enable mode (NEW, ALL or NONE). Every plan defaults to NONE so only foundational detection is on. | `map(string)` | <pre>{<br/>  "EBS_MALWARE_PROTECTION": "NONE",<br/>  "EKS_AUDIT_LOGS": "NONE",<br/>  "LAMBDA_NETWORK_LOGS": "NONE",<br/>  "RDS_LOGIN_EVENTS": "NONE",<br/>  "S3_DATA_EVENTS": "NONE"<br/>}</pre> | no |
+| <a name="input_guardduty_features"></a> [guardduty\_features](#input\_guardduty\_features) | Optional GuardDuty protection plans (S3\_DATA\_EVENTS, EKS\_AUDIT\_LOGS, EBS\_MALWARE\_PROTECTION, RDS\_LOGIN\_EVENTS, LAMBDA\_NETWORK\_LOGS) mapped to their organization auto-enable mode (NEW, ALL or NONE). Omitted plans are NONE, so only foundational detection is on by default. | `map(string)` | `{}` | no |
 | <a name="input_securityhub_linked_regions"></a> [securityhub\_linked\_regions](#input\_securityhub\_linked\_regions) | Regions linked to the Security Hub finding aggregator in the admin provider's home region. Empty links no regions. | `list(string)` | `[]` | no |
 | <a name="input_securityhub_policy_name"></a> [securityhub\_policy\_name](#input\_securityhub\_policy\_name) | Name of the Security Hub configuration policy. | `string` | `"fsbp-baseline"` | no |
 | <a name="input_securityhub_target_id"></a> [securityhub\_target\_id](#input\_securityhub\_target\_id) | Organization root ID (r-xxxx) or OU ID (ou-xxxx) the Security Hub configuration policy is associated to. Required when enable\_securityhub is true. | `string` | `null` | no |
