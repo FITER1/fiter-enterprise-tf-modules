@@ -9,8 +9,8 @@ output "budget_ids" {
 }
 
 output "anomaly_monitor_arn" {
-  description = "ARN of the SERVICE anomaly monitor, or null when anomaly detection is off."
-  value       = one(aws_ce_anomaly_monitor.this[*].arn)
+  description = "Effective anomaly monitor ARN: `anomaly_monitor_arn` when set, else the monitor the module creates, or null when anomaly detection is off."
+  value       = local.anomaly_enabled ? local.monitor_arn : null
 }
 
 output "anomaly_subscription_arns" {

@@ -21,6 +21,9 @@ module "budgets" {
 
   anomaly_threshold_usd = 100
 
+  # Accounts with an auto-created Default-Services-Monitor must reuse it (`aws ce get-anomaly-monitors`).
+  # anomaly_monitor_arn = "arn:aws:ce::111111111111:anomalymonitor/00000000-0000-0000-0000-000000000000"
+
   tags = {
     Environment = "management"
   }

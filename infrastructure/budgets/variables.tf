@@ -90,12 +90,33 @@ variable "account_budgets" {
     condition     = alltrue([for v in values(var.account_budgets) : can(regex("^[0-9]{12}$", v.account_id))])
     error_message = "Every account budget account_id must be a 12-digit AWS account ID."
   }
+
+  validation {
+    condition     = !contains(keys(var.account_budgets), "organization")
+    error_message = "account_budgets must not use the key `organization`; it is reserved for the organization budget."
+  }
 }
 
 variable "anomaly_detection_enabled" {
-  description = "Whether to create the SERVICE anomaly monitor and its subscriptions."
+  description = "Whether to create the SERVICE anomaly monitor (unless `anomaly_monitor_arn` is set) and its subscriptions. Requires at least one subscriber."
   type        = bool
   default     = true
+
+  validation {
+    condition     = !var.anomaly_detection_enabled || length(var.subscriber_emails) > 0 || var.sns_topic_arn != null
+    error_message = "anomaly_detection_enabled requires at least one subscriber (subscriber_emails or sns_topic_arn)."
+  }
+}
+
+variable "anomaly_monitor_arn" {
+  description = "ARN of an existing AWS-services anomaly monitor (for example `Default-Services-Monitor`) to reuse. When null the module creates one; AWS allows only one per account."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.anomaly_monitor_arn == null || can(regex("^arn:aws[a-z-]*:ce::[0-9]{12}:anomalymonitor/.+$", var.anomaly_monitor_arn))
+    error_message = "anomaly_monitor_arn must be a Cost Explorer anomaly monitor ARN (arn:aws:ce::<account-id>:anomalymonitor/<id>)."
+  }
 }
 
 variable "anomaly_threshold_usd" {
