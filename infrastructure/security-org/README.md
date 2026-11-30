@@ -23,8 +23,8 @@ The organization must already trust the guardduty, securityhub and access-analyz
 
 | Name | Version |
 |------|---------|
-| <a name="provider_aws.admin"></a> [aws.admin](#provider\_aws.admin) | 6.74.0 |
-| <a name="provider_aws.management"></a> [aws.management](#provider\_aws.management) | 6.74.0 |
+| <a name="provider_aws.admin"></a> [aws.admin](#provider\_aws.admin) | ~> 6.0 |
+| <a name="provider_aws.management"></a> [aws.management](#provider\_aws.management) | ~> 6.0 |
 
 ## Usage
 To use this module in your Terraform environment, include it in your Terraform configuration with the necessary parameters. Below is an example of how to use this module:
