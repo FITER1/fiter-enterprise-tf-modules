@@ -23,7 +23,7 @@ A missing principal or policy type, or an `account_ids` value that is not an acc
 
 ## Account removal
 
-Member accounts are created with `close_on_deletion = false`. Removing an account from `member_accounts` only removes it from the organization; the account is not closed and stays billable until it is closed manually. Review every plan that destroys an account.
+Member accounts are created with `close_on_deletion = false` and `prevent_destroy`. Removing an entry from `member_accounts` fails the plan; drop the account from state (`terraform state rm`) and remove it from the organization out of band. The account is not closed and stays billable until it is closed manually.
 
 `role_name`, `iam_user_access_to_billing` and `email` are ignored after creation.
 
