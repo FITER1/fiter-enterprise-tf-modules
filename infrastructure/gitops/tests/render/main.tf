@@ -37,6 +37,11 @@ variable "enable_ui_exec" {
   default = true
 }
 
+variable "argocd_image_tag" {
+  type    = string
+  default = "v3.3.19"
+}
+
 variable "crossplane_enabled" {
   type    = bool
   default = true
@@ -142,6 +147,7 @@ locals {
     devusers                    = local.dev_users
     admin_users                 = local.admin_users
     crossplane_enabled          = var.crossplane_enabled
+    argocd_image_tag            = var.argocd_image_tag
   }
 }
 

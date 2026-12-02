@@ -1,6 +1,9 @@
 global:
   logging:
     level: debug
+  # 3.3 has no chart >= 3.3.15 (CVE fixes); binary pinned ahead of chart
+  image:
+    tag: "v3.3.19"
 server:
   replicas: 2
   pdb:

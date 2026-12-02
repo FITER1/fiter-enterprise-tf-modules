@@ -1,6 +1,11 @@
 global:
   logging:
     level: debug
+  %{~ if argocd_image_tag != "" ~}
+  # 3.3 has no chart >= 3.3.15 (CVE fixes); binary pinned ahead of chart
+  image:
+    tag: "${argocd_image_tag}"
+  %{~ endif ~}
 server:
   replicas: ${argocd_server_replicas}
   pdb:
