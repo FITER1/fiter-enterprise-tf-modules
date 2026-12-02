@@ -294,6 +294,14 @@ configs:
     accounts.alice: login
     accounts.bob: login
     exec.enabled: true
+    # pre-3.0 behaviour; platform-agent reads status.resources[].health
+    resource.compareoptions: |-
+      ignoreResourceStatusField: crd
+    resource.customizations.ignoreDifferences.apiextensions.k8s.io_CustomResourceDefinition: |-
+      jsonPointers:
+      - /spec/preserveUnknownFields
+    # 3.1 built-in check marks hibernated CNPG clusters Suspended
+    resource.customizations.health.postgresql.cnpg.io_Cluster: return nil
     # if crossplane is used with argocd
     application.resourceTrackingMethod: annotation
     resource.customizations: |
@@ -433,6 +441,12 @@ configs:
         - "*"
         kinds:
         - ProviderConfigUsage
+  params:
+    # chart 9.0.0 dropped all configs.params defaults; re-pinned
+    controller.resource.health.persist: "true"
+    controller.self.heal.timeout.seconds: "5"
+    controller.ignore.normalizer.jq.timeout: 1s
+    applicationsetcontroller.policy: sync
   rbac:
     policy.default: ''
     policy.csv: |

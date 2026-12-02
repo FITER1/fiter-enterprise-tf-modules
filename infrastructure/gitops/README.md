@@ -44,7 +44,7 @@ module "argocd" {
   aws_region       = "eu-west-1"             # change to your AWS region
   argocd_domain    = "argocd.dev.example.io" # change to your ArgoCD hostname
 
-  argocd_version         = "7.6.12"
+  argocd_version         = "9.0.6"
   argocd_server_replicas = 1
 
   environment = "dev"
@@ -107,7 +107,7 @@ No modules.
 | <a name="input_argocd_server_replicas"></a> [argocd\_server\_replicas](#input\_argocd\_server\_replicas) | number of replicas for argpcd server | `number` | `1` | no |
 | <a name="input_argocd_set_values"></a> [argocd\_set\_values](#input\_argocd\_set\_values) | Arguement for setting Values in Helm Chart that are not passed in the values files | `list(any)` | `[]` | no |
 | <a name="input_argocd_users"></a> [argocd\_users](#input\_argocd\_users) | List of Users to add to Argocd | <pre>map(object({<br/>    role = string<br/>  }))</pre> | `{}` | no |
-| <a name="input_argocd_version"></a> [argocd\_version](#input\_argocd\_version) | Version of Argocd Helm to Use | `string` | `"7.6.12"` | no |
+| <a name="input_argocd_version"></a> [argocd\_version](#input\_argocd\_version) | Version of Argocd Helm to Use | `string` | `"9.0.6"` | no |
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | AWS Region to Where ECR Registry Resides | `string` | n/a | yes |
 | <a name="input_cluster_annotations"></a> [cluster\_annotations](#input\_cluster\_annotations) | Annotations to add to argocd cluster secret | `map(any)` | `{}` | no |
 | <a name="input_cluster_labels"></a> [cluster\_labels](#input\_cluster\_labels) | Labels to add to argocd cluster secret | `map(any)` | `{}` | no |

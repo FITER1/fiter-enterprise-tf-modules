@@ -63,7 +63,7 @@ variable "argocd_domain" {
 }
 
 variable "argocd_version" {
-  default     = "7.6.12"
+  default     = "9.0.6"
   description = "Version of Argocd Helm to Use"
   type        = string
 }
