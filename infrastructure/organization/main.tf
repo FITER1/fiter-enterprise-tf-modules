@@ -26,6 +26,8 @@
  * Member accounts are created with `close_on_deletion = false`. Removing an account from `member_accounts` only removes it from the organization; the account is not closed and stays billable until it is closed manually. Review every plan that destroys an account.
  *
  * `role_name`, `iam_user_access_to_billing` and `email` are ignored after creation.
+ *
+ * The organization, OU and accounts have `prevent_destroy`: moving a managed org to reference mode, or to `create = false`, needs `terraform state rm` first.
 */
 
 locals {
@@ -45,6 +47,10 @@ resource "aws_organizations_organization" "this" {
   feature_set                   = "ALL"
   enabled_policy_types          = distinct(concat(["SERVICE_CONTROL_POLICY"], var.extra_enabled_policy_types))
   aws_service_access_principals = local.required_principals
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_organizations_organizational_unit" "workloads" {
@@ -53,6 +59,10 @@ resource "aws_organizations_organizational_unit" "workloads" {
   name      = var.workloads_ou_name
   parent_id = aws_organizations_organization.this[0].roots[0].id
   tags      = var.tags
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_organizations_account" "member" {
@@ -66,7 +76,8 @@ resource "aws_organizations_account" "member" {
   tags                       = var.tags
 
   lifecycle {
-    ignore_changes = [role_name, iam_user_access_to_billing, email]
+    prevent_destroy = true
+    ignore_changes  = [role_name, iam_user_access_to_billing, email]
   }
 }
 

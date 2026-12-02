@@ -27,6 +27,8 @@ Member accounts are created with `close_on_deletion = false`. Removing an accoun
 
 `role_name`, `iam_user_access_to_billing` and `email` are ignored after creation.
 
+The organization, OU and accounts have `prevent_destroy`: moving a managed org to reference mode, or to `create = false`, needs `terraform state rm` first.
+
 ## Requirements
 
 | Name | Version |

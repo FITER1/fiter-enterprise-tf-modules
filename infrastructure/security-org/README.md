@@ -3,9 +3,9 @@
 
 Organization-wide GuardDuty, Security Hub and IAM Access Analyzer through a delegated administrator.
 
-- Takes two provider aliases: `aws.management` registers the delegated administrator, `aws.admin` holds the admin-side configuration. Pass the same provider twice when the administrator is the management account (default).
+- Takes two provider aliases: `aws.management` registers the delegated administrator, `aws.admin` holds the admin-side configuration. Pass the same provider twice when the administrator is the management account (default; only valid with `enable_securityhub = false`).
 - GuardDuty: organization admin, detector and auto-enable `ALL`. Optional protection plans are an opt-in map that defaults off and drives both the administrator's own detector features and the member auto-enable mode.
-- Security Hub: organization admin, home-region finding aggregator and CENTRAL configuration with one AWS Foundational Security Best Practices policy associated to the target root or OU.
+- Security Hub: organization admin, home-region finding aggregator and CENTRAL configuration with one AWS Foundational Security Best Practices policy associated to the target root or OU. When enabled, the delegated administrator must not be the management account (AWS rejects central configuration there: https://docs.aws.amazon.com/securityhub/latest/userguide/start-central-configuration.html); a plan-time precondition enforces it.
 - Access Analyzer: delegated administrator (skipped for the management account, which cannot be delegated) and an ORGANIZATION analyzer.
 - Creates no AWS Config recorder; recorders are per member account.
 - Callers see a "Redundant empty provider block" warning: `providers.tf` carries proxy alias blocks so the module validates standalone in CI.
@@ -35,13 +35,24 @@ provider "aws" {
   region = "eu-west-1"
 }
 
+provider "aws" {
+  alias  = "admin"
+  region = "eu-west-1"
+
+  assume_role {
+    role_arn = "arn:aws:iam::222222222222:role/OrganizationAccountAccessRole"
+  }
+}
+
 module "security_org" {
   source = "../"
 
   providers = {
     aws.management = aws.management
-    aws.admin      = aws.management
+    aws.admin      = aws.admin
   }
+
+  admin_account_id = "222222222222"
 
   securityhub_target_id      = "ou-abcd-12345678"
   securityhub_linked_regions = ["us-east-1"]
