@@ -56,6 +56,7 @@ locals {
     devusers                    = local.dev_users
     admin_users                 = local.admin_users
     crossplane_enabled          = var.crossplane_enabled
+    argocd_image_tag            = var.argocd_image_tag
   }
 
   argocd_resource_components = {

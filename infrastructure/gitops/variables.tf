@@ -63,8 +63,14 @@ variable "argocd_domain" {
 }
 
 variable "argocd_version" {
-  default     = "9.0.6"
+  default     = "9.5.11"
   description = "Version of Argocd Helm to Use"
+  type        = string
+}
+
+variable "argocd_image_tag" {
+  default     = "v3.3.19"
+  description = "Argo CD image tag override; empty uses the chart appVersion"
   type        = string
 }
 

@@ -44,7 +44,7 @@ module "argocd" {
   aws_region       = "eu-west-1"             # change to your AWS region
   argocd_domain    = "argocd.dev.example.io" # change to your ArgoCD hostname
 
-  argocd_version         = "9.0.6"
+  argocd_version         = "9.5.11"
   argocd_server_replicas = 1
 
   environment = "dev"
@@ -98,6 +98,7 @@ No modules.
 | <a name="input_argocd_clients"></a> [argocd\_clients](#input\_argocd\_clients) | List of Argocd Clients containing name and Client Role | `map(any)` | `{}` | no |
 | <a name="input_argocd_domain"></a> [argocd\_domain](#input\_argocd\_domain) | Argocd Host Domain | `string` | n/a | yes |
 | <a name="input_argocd_enabled"></a> [argocd\_enabled](#input\_argocd\_enabled) | Deploy Argocd Helm | `bool` | `false` | no |
+| <a name="input_argocd_image_tag"></a> [argocd\_image\_tag](#input\_argocd\_image\_tag) | Argo CD image tag override; empty uses the chart appVersion | `string` | `"v3.3.19"` | no |
 | <a name="input_argocd_repos"></a> [argocd\_repos](#input\_argocd\_repos) | List of Repository containing githuburl, name and type | <pre>map(object({<br/>    type         = string<br/>    ssh_key      = optional(string, "")<br/>    url          = string<br/>    generate_ssh = optional(bool, false)<br/>    username     = optional(string, "")<br/>    password     = optional(string, "")<br/>  }))</pre> | `{}` | no |
 | <a name="input_argocd_resources"></a> [argocd\_resources](#input\_argocd\_resources) | Resource requests/limits per ArgoCD component. Unset components render no resources block. | <pre>object({<br/>    controller      = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    repo_server     = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    server          = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    application_set = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    redis           = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>  })</pre> | `{}` | no |
 | <a name="input_argocd_role_arn"></a> [argocd\_role\_arn](#input\_argocd\_role\_arn) | Argocd Service Account Role Arn | `string` | `""` | no |
@@ -107,7 +108,7 @@ No modules.
 | <a name="input_argocd_server_replicas"></a> [argocd\_server\_replicas](#input\_argocd\_server\_replicas) | number of replicas for argpcd server | `number` | `1` | no |
 | <a name="input_argocd_set_values"></a> [argocd\_set\_values](#input\_argocd\_set\_values) | Arguement for setting Values in Helm Chart that are not passed in the values files | `list(any)` | `[]` | no |
 | <a name="input_argocd_users"></a> [argocd\_users](#input\_argocd\_users) | List of Users to add to Argocd | <pre>map(object({<br/>    role = string<br/>  }))</pre> | `{}` | no |
-| <a name="input_argocd_version"></a> [argocd\_version](#input\_argocd\_version) | Version of Argocd Helm to Use | `string` | `"9.0.6"` | no |
+| <a name="input_argocd_version"></a> [argocd\_version](#input\_argocd\_version) | Version of Argocd Helm to Use | `string` | `"9.5.11"` | no |
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | AWS Region to Where ECR Registry Resides | `string` | n/a | yes |
 | <a name="input_cluster_annotations"></a> [cluster\_annotations](#input\_cluster\_annotations) | Annotations to add to argocd cluster secret | `map(any)` | `{}` | no |
 | <a name="input_cluster_labels"></a> [cluster\_labels](#input\_cluster\_labels) | Labels to add to argocd cluster secret | `map(any)` | `{}` | no |
