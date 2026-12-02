@@ -32,6 +32,11 @@ resource "aws_vpc_security_group_ingress_rule" "vpc_ingress" {
   to_port           = var.db_port
 }
 
+moved {
+  from = aws_vpc_security_group_ingress_rule.vpc_ingress
+  to   = aws_vpc_security_group_ingress_rule.vpc_ingress[0]
+}
+
 resource "aws_vpc_security_group_ingress_rule" "sg_ingress" {
   count                        = length(var.allowed_security_group_ids)
   security_group_id            = aws_security_group.service.id
