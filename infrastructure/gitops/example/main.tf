@@ -8,7 +8,7 @@ module "argocd" {
   aws_region       = "eu-west-1"             # change to your AWS region
   argocd_domain    = "argocd.dev.example.io" # change to your ArgoCD hostname
 
-  argocd_version         = "7.6.12"
+  argocd_version         = "9.0.6"
   argocd_server_replicas = 1
 
   environment = "dev"
