@@ -3,9 +3,9 @@
  *
  * Organization-wide GuardDuty, Security Hub and IAM Access Analyzer through a delegated administrator.
  *
- * - Takes two provider aliases: `aws.management` registers the delegated administrator, `aws.admin` holds the admin-side configuration. Pass the same provider twice when the administrator is the management account (default).
+ * - Takes two provider aliases: `aws.management` registers the delegated administrator, `aws.admin` holds the admin-side configuration. Pass the same provider twice when the administrator is the management account (default; only valid with `enable_securityhub = false`).
  * - GuardDuty: organization admin, detector and auto-enable `ALL`. Optional protection plans are an opt-in map that defaults off and drives both the administrator's own detector features and the member auto-enable mode.
- * - Security Hub: organization admin, home-region finding aggregator and CENTRAL configuration with one AWS Foundational Security Best Practices policy associated to the target root or OU.
+ * - Security Hub: organization admin, home-region finding aggregator and CENTRAL configuration with one AWS Foundational Security Best Practices policy associated to the target root or OU. When enabled, the delegated administrator must not be the management account (AWS rejects central configuration there: https://docs.aws.amazon.com/securityhub/latest/userguide/start-central-configuration.html); a plan-time precondition enforces it.
  * - Access Analyzer: delegated administrator (skipped for the management account, which cannot be delegated) and an ORGANIZATION analyzer.
  * - Creates no AWS Config recorder; recorders are per member account.
  * - Callers see a "Redundant empty provider block" warning: `providers.tf` carries proxy alias blocks so the module validates standalone in CI.
@@ -79,6 +79,13 @@ resource "aws_securityhub_organization_admin_account" "this" {
   admin_account_id = local.admin_account_id
 
   depends_on = [aws_securityhub_account.this]
+
+  lifecycle {
+    precondition {
+      condition     = local.admin_account_id != local.management_account_id
+      error_message = "Security Hub central configuration cannot use the management account as delegated administrator. Set admin_account_id to a dedicated security account and pass a matching aws.admin provider, or set enable_securityhub = false."
+    }
+  }
 }
 
 resource "aws_organizations_delegated_administrator" "access_analyzer" {
@@ -138,6 +145,13 @@ resource "aws_securityhub_account" "this" {
   control_finding_generator = "SECURITY_CONTROL"
 
   depends_on = [data.aws_caller_identity.admin]
+
+  lifecycle {
+    precondition {
+      condition     = local.admin_account_id != local.management_account_id
+      error_message = "Security Hub central configuration cannot use the management account as delegated administrator. Set admin_account_id to a dedicated security account and pass a matching aws.admin provider, or set enable_securityhub = false."
+    }
+  }
 }
 
 resource "aws_securityhub_finding_aggregator" "this" {
