@@ -13,8 +13,8 @@
 
 resource "aws_iam_policy" "eks_apps_service_account_policy" {
   for_each    = var.additional_policies
-  name        = "${var.eks_cluster_name}-${each.key}"
-  description = "Permissions required by the Kubernetes Pods to access AWS Resources"
+  name        = coalesce(each.value.policy_name, "${var.eks_cluster_name}-${each.key}")
+  description = coalesce(each.value.policy_description, "Permissions required by the Kubernetes Pods to access AWS Resources")
   policy      = each.value.policy
 }
 
@@ -25,6 +25,8 @@ module "eks_iam_role" {
   create               = true
   name                 = each.value.role_name
   use_name_prefix      = false
+  description          = lookup(each.value, "role_description", null)
+  tags                 = lookup(each.value, "role_tags", {})
   trust_condition_test = strcontains(each.value.serviceaccount_name, "*") ? "StringLike" : "StringEquals"
 
   policies = {

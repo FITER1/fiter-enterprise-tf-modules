@@ -89,7 +89,9 @@ No modules.
 | <a name="input_common_tags"></a> [common\_tags](#input\_common\_tags) | Common Tags to be applied to the IAM Role | `map(any)` | n/a | yes |
 | <a name="input_create_policy"></a> [create\_policy](#input\_create\_policy) | Create a Policy for the Role | `bool` | `null` | no |
 | <a name="input_description"></a> [description](#input\_description) | Description of the IAM Role | `string` | `"IAM Role Managed by Terraform"` | no |
+| <a name="input_force_detach_policies"></a> [force\_detach\_policies](#input\_force\_detach\_policies) | Detach policies from the role on destroy | `bool` | `true` | no |
 | <a name="input_policy_arns"></a> [policy\_arns](#input\_policy\_arns) | A set of policy ARNs to attach to the user | `set(string)` | `[]` | no |
+| <a name="input_policy_name"></a> [policy\_name](#input\_policy\_name) | Inline policy name. Defaults to `<role_name>-policy` | `string` | `null` | no |
 | <a name="input_principal_identifiers"></a> [principal\_identifiers](#input\_principal\_identifiers) | List of Principal Identifiers | `list(string)` | `[]` | no |
 | <a name="input_principal_type"></a> [principal\_type](#input\_principal\_type) | Type of Principal | `string` | `"AWS"` | no |
 | <a name="input_role_name"></a> [role\_name](#input\_role\_name) | Name of Role Name | `string` | n/a | yes |
@@ -100,4 +102,5 @@ No modules.
 | Name | Description |
 |------|-------------|
 | <a name="output_arn"></a> [arn](#output\_arn) | Role ARN |
+| <a name="output_name"></a> [name](#output\_name) | Role name |
 <!-- END_TF_DOCS -->

@@ -49,3 +49,15 @@ variable "assume_policy" {
   default     = null
   description = "Assume Policy for the Role"
 }
+
+variable "force_detach_policies" {
+  type        = bool
+  default     = true
+  description = "Detach policies from the role on destroy"
+}
+
+variable "policy_name" {
+  type        = string
+  default     = null
+  description = "Inline policy name. Defaults to `<role_name>-policy`"
+}

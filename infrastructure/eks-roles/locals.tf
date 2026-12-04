@@ -33,7 +33,7 @@ locals {
       role_name           = "${var.eks_cluster_name}-eks-logs"
       namespace           = var.monitoring_namespace
       serviceaccount_name = var.monitoring_sa_name
-      role_policy_arn     = try([aws_iam_policy.eks_logger[0].arn])
+      role_policy_arn     = try([aws_iam_policy.eks_logger[0].arn], [])
       enabled             = var.enable_eks_log_bucket
     },
     external_secret = {
@@ -52,6 +52,8 @@ locals {
       namespace           = value.namespace
       serviceaccount_name = value.serviceaccount_name
       role_policy_arn     = [aws_iam_policy.eks_apps_service_account_policy[key].arn]
+      role_description    = value.role_description
+      role_tags           = value.role_tags
       enabled             = true
     }
   }

@@ -39,14 +39,14 @@ resource "aws_iam_role" "generic_role" {
 
   tags = var.common_tags
 
-  force_detach_policies = true
+  force_detach_policies = var.force_detach_policies
 
   assume_role_policy = local.assume_policy
 }
 
 resource "aws_iam_role_policy" "generic_policy" {
-  count  = var.create_policy ? 1 : 0
-  name   = "${var.role_name}-policy"
+  count  = local.create_policy ? 1 : 0
+  name   = coalesce(var.policy_name, "${var.role_name}-policy")
   policy = var.role_policy
   role   = aws_iam_role.generic_role.id
 }
