@@ -311,6 +311,7 @@ variable "parameter_group_skip_destroy" {
   description = "Skip Destroying Parameter Group"
   default     = true
 }
+
 variable "security_group_name" {
   type        = string
   description = "Override the RDS security group name. Defaults to `<db_identifier>-rds-sg`"
@@ -325,7 +326,7 @@ variable "create_db_parameter_group" {
 
 variable "parameter_group_name" {
   type        = string
-  description = "Name of an existing DB parameter group (e.g. `default.mysql8.4`) when `create_db_parameter_group` is false"
+  description = "Parameter group name. Required (existing group, e.g. `default.mysql8.4`) when `create_db_parameter_group` is false; otherwise names the created group"
   default     = null
 }
 
@@ -337,7 +338,7 @@ variable "create_db_option_group" {
 
 variable "option_group_name" {
   type        = string
-  description = "Name of an existing DB option group (e.g. `default:mysql-8-4`) when `create_db_option_group` is false"
+  description = "Option group name. Required (existing group, e.g. `default:mysql-8-4`) when `create_db_option_group` is false; otherwise names the created group"
   default     = null
 }
 

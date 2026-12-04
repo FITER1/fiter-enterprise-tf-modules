@@ -21,6 +21,17 @@ resource "aws_security_group" "service" {
   description = "Allow inbound traffic to RDS"
   vpc_id      = var.vpc_id
   tags        = local.tags
+
+  lifecycle {
+    precondition {
+      condition     = var.create_db_parameter_group || var.parameter_group_name != null
+      error_message = "parameter_group_name is required when create_db_parameter_group is false."
+    }
+    precondition {
+      condition     = var.create_db_option_group || var.option_group_name != null
+      error_message = "option_group_name is required when create_db_option_group is false."
+    }
+  }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "vpc_ingress" {
