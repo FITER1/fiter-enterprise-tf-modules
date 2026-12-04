@@ -27,6 +27,12 @@ module "eks" {
   route_table_ids                      = module.vpc.private_route_table_ids
   node_security_group_additional_rules = {}
 
+  # Opt-in: pin addons and skip optional components (defaults keep them enabled)
+  addon_versions = {
+    "coredns" = "v1.11.4-eksbuild.2"
+  }
+  enable_karpenter = true
+
   # Cluster API endpoint access
   cluster_endpoint_public_access       = true
   cluster_endpoint_public_access_cidrs = ["0.0.0.0/0"] # restrict to your corporate egress IPs in production

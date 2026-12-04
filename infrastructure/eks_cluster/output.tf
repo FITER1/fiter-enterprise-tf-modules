@@ -14,12 +14,12 @@ output "cluster_arn" {
 }
 
 output "node_security_group_ids" {
-  value       = module.eks.node_security_group_id
+  value       = coalesce(module.eks.node_security_group_id, var.node_security_group_id)
   description = "value of the node security group ID"
 }
 
 output "node_security_group_id" {
-  value       = module.eks.node_security_group_id
+  value       = coalesce(module.eks.node_security_group_id, var.node_security_group_id)
   description = "value of the node security group ID"
 }
 

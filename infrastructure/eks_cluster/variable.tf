@@ -88,7 +88,20 @@ variable "private_zone_host_name" {
 }
 
 variable "eks_access_entries" {
-  type        = map(any)
+  type = map(object({
+    principal_arn     = string
+    kubernetes_groups = optional(list(string))
+    type              = optional(string, "STANDARD")
+    user_name         = optional(string)
+    tags              = optional(map(string), {})
+    policy_associations = optional(map(object({
+      policy_arn = string
+      access_scope = object({
+        type       = string
+        namespaces = optional(list(string))
+      })
+    })), {})
+  }))
   description = "Map of EKS Access Entries"
   default     = {}
 }
@@ -121,4 +134,100 @@ variable "karpenter_service_account" {
   type        = string
   description = "Service Account for Pod Identity Mapping"
   default     = "karpenter"
+}
+
+variable "create_cluster_iam_role" {
+  type        = bool
+  description = "Create the cluster IAM role. Set false and pass cluster_iam_role_arn to adopt an existing role (additional_cluster_policies is then ignored)"
+  default     = true
+}
+
+variable "cluster_iam_role_arn" {
+  type        = string
+  description = "ARN of an existing cluster IAM role; used when create_cluster_iam_role is false"
+  default     = null
+}
+
+variable "create_secrets_kms_key" {
+  type        = bool
+  description = "Create a KMS key and enable envelope encryption of cluster secrets. Enabling on an existing cluster is irreversible; setting false on a cluster that already has secrets encryption forces cluster replacement"
+  default     = true
+}
+
+variable "create_cluster_security_group" {
+  type        = bool
+  description = "Create the cluster security group. Set false and pass cluster_security_group_id to use an existing one (module-managed rules, incl. the bastion 443 rule, are then not created)"
+  default     = true
+}
+
+variable "cluster_security_group_id" {
+  type        = string
+  description = "ID of an existing cluster security group; used when create_cluster_security_group is false"
+  default     = ""
+}
+
+variable "cluster_security_group_description" {
+  type        = string
+  description = "Description of the cluster security group (ForceNew on the security group)"
+  default     = "The security group of the NK EKS cluster"
+}
+
+variable "create_node_security_group" {
+  type        = bool
+  description = "Create the node security group. Set false and pass node_security_group_id to use an existing one"
+  default     = true
+}
+
+variable "node_security_group_id" {
+  type        = string
+  description = "ID of an existing node security group; used when create_node_security_group is false"
+  default     = ""
+}
+
+variable "create_primary_security_group_tags" {
+  type        = bool
+  description = "Tag the cluster primary security group with the cluster tags"
+  default     = true
+}
+
+variable "enable_cluster_creator_admin_permissions" {
+  type        = bool
+  description = "Add the Terraform caller as cluster admin through an access entry"
+  default     = true
+}
+
+variable "addon_versions" {
+  type        = map(string)
+  description = "Pinned addon versions keyed by addon name (vpc-cni, coredns, kube-proxy, aws-ebs-csi-driver). Unlisted addons use most_recent"
+  default     = {}
+}
+
+variable "enable_vpc_cni_prefix_delegation" {
+  type        = bool
+  description = "Set ENABLE_PREFIX_DELEGATION on the vpc-cni addon"
+  default     = true
+}
+
+variable "enable_pod_identity_agent_addon" {
+  type        = bool
+  description = "Install the eks-pod-identity-agent addon"
+  default     = true
+}
+
+variable "enable_ebs_csi_irsa" {
+  type        = bool
+  description = "Create the EBS CSI IRSA role and attach it to the aws-ebs-csi-driver addon"
+  default     = true
+}
+
+variable "enable_ebs_encryption" {
+  type        = bool
+  description = "Create the EBS KMS keys and policy and encrypt node root volumes with them. Set false only on new or adopted clusters: on an existing cluster it schedules deletion of the EBS KMS keys, making volumes encrypted with them unreadable"
+  default     = true
+}
+
+variable "enable_karpenter" {
+  type        = bool
+  description = "Create the Karpenter IAM, SQS and access entry resources"
+  default     = true
 }
