@@ -138,7 +138,7 @@ variable "karpenter_service_account" {
 
 variable "create_cluster_iam_role" {
   type        = bool
-  description = "Create the cluster IAM role. Set false and pass cluster_iam_role_arn to adopt an existing role"
+  description = "Create the cluster IAM role. Set false and pass cluster_iam_role_arn to adopt an existing role (additional_cluster_policies is then ignored)"
   default     = true
 }
 
@@ -156,7 +156,7 @@ variable "create_secrets_kms_key" {
 
 variable "create_cluster_security_group" {
   type        = bool
-  description = "Create the cluster security group. Set false and pass cluster_security_group_id to use an existing one"
+  description = "Create the cluster security group. Set false and pass cluster_security_group_id to use an existing one (module-managed rules, incl. the bastion 443 rule, are then not created)"
   default     = true
 }
 
@@ -222,7 +222,7 @@ variable "enable_ebs_csi_irsa" {
 
 variable "enable_ebs_encryption" {
   type        = bool
-  description = "Create the EBS KMS keys and policy and encrypt node root volumes with them"
+  description = "Create the EBS KMS keys and policy and encrypt node root volumes with them. Set false only on new or adopted clusters: on an existing cluster it schedules deletion of the EBS KMS keys, making volumes encrypted with them unreadable"
   default     = true
 }
 
