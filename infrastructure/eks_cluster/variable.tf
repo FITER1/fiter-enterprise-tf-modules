@@ -150,7 +150,7 @@ variable "cluster_iam_role_arn" {
 
 variable "create_secrets_kms_key" {
   type        = bool
-  description = "Create a KMS key and enable envelope encryption of cluster secrets. Enabling on an existing cluster is irreversible"
+  description = "Create a KMS key and enable envelope encryption of cluster secrets. Enabling on an existing cluster is irreversible; setting false on a cluster that already has secrets encryption forces cluster replacement"
   default     = true
 }
 

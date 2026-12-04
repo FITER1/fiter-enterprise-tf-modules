@@ -21,7 +21,22 @@
 # ------------------------------------------------------------------------------
 # support for assume role and other
 
-data "aws_caller_identity" "current" {}
+data "aws_caller_identity" "current" {
+  lifecycle {
+    precondition {
+      condition     = var.create_cluster_iam_role || var.cluster_iam_role_arn != null
+      error_message = "cluster_iam_role_arn is required when create_cluster_iam_role is false."
+    }
+    precondition {
+      condition     = var.create_cluster_security_group || var.cluster_security_group_id != ""
+      error_message = "cluster_security_group_id is required when create_cluster_security_group is false."
+    }
+    precondition {
+      condition     = var.create_node_security_group || var.node_security_group_id != ""
+      error_message = "node_security_group_id is required when create_node_security_group is false."
+    }
+  }
+}
 
 provider "kubernetes" {
   host                   = module.eks.cluster_endpoint
@@ -93,7 +108,7 @@ module "eks" {
     aws-ebs-csi-driver = merge({
       resolve_conflicts_on_create = "OVERWRITE"
       resolve_conflicts_on_update = "OVERWRITE"
-      service_account_role_arn    = var.enable_ebs_csi_irsa ? module.aws_ebs_csi_iam_service_account[0].arn : null
+      service_account_role_arn    = var.enable_ebs_csi_irsa ? module.aws_ebs_csi_iam_service_account.arn : null
     }, lookup(var.addon_versions, "aws-ebs-csi-driver", null) != null ? { addon_version = var.addon_versions["aws-ebs-csi-driver"] } : { most_recent = true })
     }, var.enable_pod_identity_agent_addon ? {
     eks-pod-identity-agent = {
@@ -160,7 +175,7 @@ module "eks" {
             delete_on_termination      = true
             encrypted                  = true
             iops                       = 3000
-            kms_key_id                 = var.enable_ebs_encryption ? module.ebs_kms_key[0].key_arn : null
+            kms_key_id                 = var.enable_ebs_encryption ? module.ebs_kms_key.key_arn : null
             volume_initialization_rate = 100
             volume_size                = 75
             volume_type                = "gp3"
@@ -194,7 +209,7 @@ module "eks" {
 }
 
 module "ebs_kms_key" {
-  count   = var.enable_ebs_encryption ? 1 : 0
+  create  = var.enable_ebs_encryption
   source  = "terraform-aws-modules/kms/aws"
   version = "~> 4.0"
 
@@ -269,10 +284,9 @@ resource "aws_iam_policy" "aws_ebs_csi" {
 }
 
 module "aws_ebs_csi_iam_service_account" {
-  count                 = var.enable_ebs_csi_irsa ? 1 : 0
   source                = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
   version               = "~> 6.0"
-  create                = true
+  create                = var.enable_ebs_csi_irsa
   attach_ebs_csi_policy = true
   name                  = "${local.prefix}-aws-ebs-csi"
   oidc_providers = {
@@ -284,7 +298,7 @@ module "aws_ebs_csi_iam_service_account" {
 }
 
 module "karpenter" {
-  count   = var.enable_karpenter ? 1 : 0
+  create  = var.enable_karpenter
   source  = "terraform-aws-modules/eks/aws//modules/karpenter"
   version = "~> 21.0"
 
@@ -302,11 +316,6 @@ module "karpenter" {
 }
 
 moved {
-  from = module.ebs_kms_key
-  to   = module.ebs_kms_key[0]
-}
-
-moved {
   from = aws_kms_key.gp3_kms
   to   = aws_kms_key.gp3_kms[0]
 }
@@ -314,14 +323,4 @@ moved {
 moved {
   from = aws_iam_policy.aws_ebs_csi
   to   = aws_iam_policy.aws_ebs_csi[0]
-}
-
-moved {
-  from = module.aws_ebs_csi_iam_service_account
-  to   = module.aws_ebs_csi_iam_service_account[0]
-}
-
-moved {
-  from = module.karpenter
-  to   = module.karpenter[0]
 }

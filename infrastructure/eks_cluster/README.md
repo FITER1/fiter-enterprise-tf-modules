@@ -91,6 +91,20 @@ module "eks" {
 }
 ```
 
+### Per-node-group keys
+
+Besides the required keys (`ami_type`, `min_size`, `max_size`, `desired_size`, `disk_size`, `instance_types`, `capacity_type`), each `node_groups_attributes` entry reads these optional keys through `lookup`:
+
+| Key | Default |
+|-----|---------|
+| `use_name_prefix` | `true` |
+| `name` | `null` (applied only when `use_name_prefix = false`; ignored otherwise) |
+| `create_iam_role` | `true` |
+| `iam_role_arn` | `null` |
+| `create_launch_template` | `true` |
+| `use_custom_launch_template` | `true` |
+| `update_config` | `{ max_unavailable_percentage = 33 }` |
+
 ## Modules
 
 | Name | Source | Version |
@@ -128,7 +142,7 @@ module "eks" {
 | <a name="input_create_cluster_security_group"></a> [create\_cluster\_security\_group](#input\_create\_cluster\_security\_group) | Create the cluster security group. Set false and pass cluster\_security\_group\_id to use an existing one | `bool` | `true` | no |
 | <a name="input_create_node_security_group"></a> [create\_node\_security\_group](#input\_create\_node\_security\_group) | Create the node security group. Set false and pass node\_security\_group\_id to use an existing one | `bool` | `true` | no |
 | <a name="input_create_primary_security_group_tags"></a> [create\_primary\_security\_group\_tags](#input\_create\_primary\_security\_group\_tags) | Tag the cluster primary security group with the cluster tags | `bool` | `true` | no |
-| <a name="input_create_secrets_kms_key"></a> [create\_secrets\_kms\_key](#input\_create\_secrets\_kms\_key) | Create a KMS key and enable envelope encryption of cluster secrets. Enabling on an existing cluster is irreversible | `bool` | `true` | no |
+| <a name="input_create_secrets_kms_key"></a> [create\_secrets\_kms\_key](#input\_create\_secrets\_kms\_key) | Create a KMS key and enable envelope encryption of cluster secrets. Enabling on an existing cluster is irreversible; setting false on a cluster that already has secrets encryption forces cluster replacement | `bool` | `true` | no |
 | <a name="input_customer"></a> [customer](#input\_customer) | (Required) Name of Customer. ex: Fiter | `string` | n/a | yes |
 | <a name="input_disable_api_termination"></a> [disable\_api\_termination](#input\_disable\_api\_termination) | If true, enables termination protection on the EKS cluster EC2 instances | `bool` | `true` | no |
 | <a name="input_eks_access_entries"></a> [eks\_access\_entries](#input\_eks\_access\_entries) | Map of EKS Access Entries | <pre>map(object({<br/>    principal_arn     = string<br/>    kubernetes_groups = optional(list(string))<br/>    type              = optional(string, "STANDARD")<br/>    user_name         = optional(string)<br/>    tags              = optional(map(string), {})<br/>    policy_associations = optional(map(object({<br/>      policy_arn = string<br/>      access_scope = object({<br/>        type       = string<br/>        namespaces = optional(list(string))<br/>      })<br/>    })), {})<br/>  }))</pre> | `{}` | no |
