@@ -24,5 +24,5 @@ resource "aws_ecr_repository" "ecr" {
 
   image_tag_mutability = "MUTABLE"
   name                 = each.value
-  force_delete         = true
+  force_delete         = var.force_delete
 }

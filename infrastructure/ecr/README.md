@@ -55,6 +55,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
+| <a name="input_force_delete"></a> [force\_delete](#input\_force\_delete) | Delete repositories even when they contain images | `bool` | `true` | no |
 | <a name="input_registries_name"></a> [registries\_name](#input\_registries\_name) | (Required) List of ECR Registries to be created | `list(string)` | `[]` | no |
 
 ## Outputs
