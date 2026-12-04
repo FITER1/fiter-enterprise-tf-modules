@@ -170,13 +170,13 @@ variable "manage_default_route_table" {
 
 variable "public_subnet_extra_tags" {
   type        = map(string)
-  description = "(Optional) Additional tags for public subnets"
+  description = "(Optional) Additional tags for public subnets; overrides module tags on key collision"
   default     = {}
 }
 
 variable "private_subnet_extra_tags" {
   type        = map(string)
-  description = "(Optional) Additional tags for private subnets"
+  description = "(Optional) Additional tags for private subnets; overrides module tags on key collision"
   default     = {}
 }
 
