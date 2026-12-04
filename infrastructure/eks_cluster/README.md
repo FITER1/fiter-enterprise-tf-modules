@@ -91,20 +91,6 @@ module "eks" {
 }
 ```
 
-### Per-node-group keys
-
-Besides the required keys (`ami_type`, `min_size`, `max_size`, `desired_size`, `disk_size`, `instance_types`, `capacity_type`), each `node_groups_attributes` entry reads these optional keys through `lookup`:
-
-| Key | Default |
-|-----|---------|
-| `use_name_prefix` | `true` |
-| `name` | `null` (applied only when `use_name_prefix = false`; ignored otherwise) |
-| `create_iam_role` | `true` |
-| `iam_role_arn` | `null` |
-| `create_launch_template` | `true` |
-| `use_custom_launch_template` | `true` |
-| `update_config` | `{ max_unavailable_percentage = 33 }` |
-
 ## Modules
 
 | Name | Source | Version |
