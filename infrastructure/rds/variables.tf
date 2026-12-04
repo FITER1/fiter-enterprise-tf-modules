@@ -326,7 +326,7 @@ variable "create_db_parameter_group" {
 
 variable "parameter_group_name" {
   type        = string
-  description = "Parameter group name. Required (existing group, e.g. `default.mysql8.4`) when `create_db_parameter_group` is false; otherwise names the created group"
+  description = "Parameter group name. Required (existing group, e.g. `default.mysql8.4`) when `create_db_parameter_group` is false; otherwise the created group name (prefix when `*_use_name_prefix` is true)"
   default     = null
 }
 
@@ -338,7 +338,7 @@ variable "create_db_option_group" {
 
 variable "option_group_name" {
   type        = string
-  description = "Option group name. Required (existing group, e.g. `default:mysql-8-4`) when `create_db_option_group` is false; otherwise names the created group"
+  description = "Option group name. Required (existing group, e.g. `default:mysql-8-4`) when `create_db_option_group` is false; otherwise the created group name (prefix when `*_use_name_prefix` is true)"
   default     = null
 }
 
