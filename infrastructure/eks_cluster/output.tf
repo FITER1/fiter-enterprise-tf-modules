@@ -24,17 +24,17 @@ output "node_security_group_id" {
 }
 
 output "karpenter_role_arn" {
-  value       = module.karpenter.iam_role_arn
+  value       = try(module.karpenter[0].iam_role_arn, null)
   description = "value of the Karpenter IAM role ARN"
 }
 
 output "karpenter_instance_profile" {
-  value       = module.karpenter.instance_profile_name
+  value       = try(module.karpenter[0].instance_profile_name, null)
   description = "value of the Karpenter instance profile name"
 }
 
 output "karpenter_queue_name" {
-  value       = module.karpenter.queue_name
+  value       = try(module.karpenter[0].queue_name, null)
   description = "value of the Karpenter queue name"
 }
 

@@ -37,7 +37,7 @@ locals {
   ]
 
   node_roles_arns = flatten([
-    module.karpenter.node_iam_role_arn,
+    try(module.karpenter[0].node_iam_role_arn, []),
     local.node_group_arns
   ])
 
