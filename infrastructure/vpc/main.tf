@@ -26,7 +26,7 @@ module "vpc" {
   azs              = local.azs
   private_subnets  = var.private_subnet_cidrs != null ? var.private_subnet_cidrs : [for k, v in local.azs : cidrsubnet(var.vpc_cidr, 4, k)]
   public_subnets   = var.public_subnet_cidrs != null ? var.public_subnet_cidrs : [for k, v in local.azs : cidrsubnet(var.vpc_cidr, 8, k + 48)]
-  intra_subnets    = [for k, v in local.azs : cidrsubnet(var.vpc_cidr, 8, k + 52)]
+  intra_subnets    = var.create_intra_subnets ? [for k, v in local.azs : cidrsubnet(var.vpc_cidr, 8, k + 52)] : []
   database_subnets = var.database_subnet_cidrs != null ? var.database_subnet_cidrs : []
 
   create_database_subnet_group           = false
@@ -43,13 +43,26 @@ module "vpc" {
   flow_log_cloudwatch_log_group_retention_in_days = var.flow_log_retention_in_days
   flow_log_traffic_type                           = var.flow_log_traffic_type
 
-  public_subnet_tags = {
+  map_public_ip_on_launch    = var.map_public_ip_on_launch
+  manage_default_network_acl = var.manage_default_network_acl
+  manage_default_route_table = var.manage_default_route_table
+
+  public_subnet_tags = merge({
     "kubernetes.io/role/elb" = 1
     type                     = "public"
-  }
+  }, var.public_subnet_extra_tags)
 
-  private_subnet_tags = local.private_subnet_tags
-  tags                = var.common_tags
+  private_subnet_tags = merge(local.private_subnet_tags, var.private_subnet_extra_tags)
+
+  vpc_tags                    = var.vpc_tags
+  igw_tags                    = var.igw_tags
+  nat_gateway_tags            = var.nat_gateway_tags
+  nat_eip_tags                = var.nat_eip_tags
+  public_route_table_tags     = var.public_route_table_tags
+  private_route_table_tags    = var.private_route_table_tags
+  default_security_group_tags = var.default_security_group_tags
+
+  tags = var.common_tags
 }
 
 

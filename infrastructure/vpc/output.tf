@@ -47,3 +47,8 @@ output "database_route_table_ids" {
   value       = module.vpc.database_route_table_ids
   description = "Route Table ID's for the Database subnets (falls back to the private route tables when no database tier is used)"
 }
+
+output "public_route_table_ids" {
+  value       = module.vpc.public_route_table_ids
+  description = "Route Table ID's for the Public subnets"
+}
