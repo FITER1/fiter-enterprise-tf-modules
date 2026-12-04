@@ -17,10 +17,21 @@
 data "aws_caller_identity" "current" {}
 
 resource "aws_security_group" "service" {
-  name        = "${var.db_identifier}-rds-sg"
+  name        = coalesce(var.security_group_name, "${var.db_identifier}-rds-sg")
   description = "Allow inbound traffic to RDS"
   vpc_id      = var.vpc_id
   tags        = local.tags
+
+  lifecycle {
+    precondition {
+      condition     = var.create_db_parameter_group || var.parameter_group_name != null
+      error_message = "parameter_group_name is required when create_db_parameter_group is false."
+    }
+    precondition {
+      condition     = var.create_db_option_group || var.option_group_name != null
+      error_message = "option_group_name is required when create_db_option_group is false."
+    }
+  }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "vpc_ingress" {
@@ -106,10 +117,14 @@ module "db" {
   subnet_ids             = var.rds_subnets
 
   # DB parameter group
+  create_db_parameter_group    = var.create_db_parameter_group
+  parameter_group_name         = var.parameter_group_name
   family                       = var.rds_family
   parameter_group_skip_destroy = var.parameter_group_skip_destroy
 
   # DB option group
+  create_db_option_group    = var.create_db_option_group
+  option_group_name         = var.option_group_name
   major_engine_version      = var.major_engine_version
   option_group_skip_destroy = var.option_group_skip_destroy
 

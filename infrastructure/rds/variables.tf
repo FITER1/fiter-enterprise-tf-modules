@@ -311,3 +311,39 @@ variable "parameter_group_skip_destroy" {
   description = "Skip Destroying Parameter Group"
   default     = true
 }
+
+variable "security_group_name" {
+  type        = string
+  description = "Override the RDS security group name. Defaults to `<db_identifier>-rds-sg`"
+  default     = null
+}
+
+variable "create_db_parameter_group" {
+  type        = bool
+  description = "Create a DB parameter group. Set false to use `parameter_group_name`"
+  default     = true
+}
+
+variable "parameter_group_name" {
+  type        = string
+  description = "Parameter group name. Required (existing group, e.g. `default.mysql8.4`) when `create_db_parameter_group` is false; otherwise the created group name (prefix when `*_use_name_prefix` is true)"
+  default     = null
+}
+
+variable "create_db_option_group" {
+  type        = bool
+  description = "Create a DB option group. Set false to use `option_group_name`"
+  default     = true
+}
+
+variable "option_group_name" {
+  type        = string
+  description = "Option group name. Required (existing group, e.g. `default:mysql-8-4`) when `create_db_option_group` is false; otherwise the created group name (prefix when `*_use_name_prefix` is true)"
+  default     = null
+}
+
+variable "enable_scheduler" {
+  type        = bool
+  description = "Create the EventBridge scheduler IAM role and schedules"
+  default     = true
+}
