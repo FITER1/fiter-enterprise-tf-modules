@@ -128,8 +128,16 @@ variable "eks_external_secret_enabled" {
 }
 
 variable "additional_policies" {
-  type        = map(any)
-  description = "Map of Additional Policies, Extending the module"
+  type = map(object({
+    namespace           = string
+    serviceaccount_name = string
+    policy              = string
+    policy_name         = optional(string)
+    policy_description  = optional(string)
+    role_description    = optional(string)
+    role_tags           = optional(map(string), {})
+  }))
+  description = "Map of Additional Policies, Extending the module. `policy_name` defaults to `<eks_cluster_name>-<key>`"
   default     = {}
 }
 
