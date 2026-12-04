@@ -137,3 +137,87 @@ variable "flow_log_traffic_type" {
     error_message = "flow_log_traffic_type must be ACCEPT, REJECT or ALL."
   }
 }
+
+variable "name" {
+  type        = string
+  description = "(Optional) VPC name. Defaults to <customer>-<environment>-vpc"
+  default     = null
+}
+
+variable "create_intra_subnets" {
+  type        = bool
+  description = "(Optional) Create intra subnets and their route table"
+  default     = true
+}
+
+variable "map_public_ip_on_launch" {
+  type        = bool
+  description = "(Optional) Auto-assign public IPs to instances launched in public subnets"
+  default     = false
+}
+
+variable "manage_default_network_acl" {
+  type        = bool
+  description = "(Optional) Adopt and manage the VPC default network ACL"
+  default     = true
+}
+
+variable "manage_default_route_table" {
+  type        = bool
+  description = "(Optional) Adopt and manage the VPC default route table"
+  default     = true
+}
+
+variable "public_subnet_extra_tags" {
+  type        = map(string)
+  description = "(Optional) Additional tags for public subnets; overrides module tags on key collision"
+  default     = {}
+}
+
+variable "private_subnet_extra_tags" {
+  type        = map(string)
+  description = "(Optional) Additional tags for private subnets; overrides module tags on key collision"
+  default     = {}
+}
+
+variable "vpc_tags" {
+  type        = map(string)
+  description = "(Optional) Additional tags for the VPC"
+  default     = {}
+}
+
+variable "igw_tags" {
+  type        = map(string)
+  description = "(Optional) Additional tags for the internet gateway"
+  default     = {}
+}
+
+variable "nat_gateway_tags" {
+  type        = map(string)
+  description = "(Optional) Additional tags for the NAT gateways"
+  default     = {}
+}
+
+variable "nat_eip_tags" {
+  type        = map(string)
+  description = "(Optional) Additional tags for the NAT elastic IPs"
+  default     = {}
+}
+
+variable "public_route_table_tags" {
+  type        = map(string)
+  description = "(Optional) Additional tags for the public route table"
+  default     = {}
+}
+
+variable "private_route_table_tags" {
+  type        = map(string)
+  description = "(Optional) Additional tags for the private route tables"
+  default     = {}
+}
+
+variable "default_security_group_tags" {
+  type        = map(string)
+  description = "(Optional) Additional tags for the default security group"
+  default     = {}
+}

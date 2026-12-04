@@ -1,5 +1,5 @@
 locals {
-  name = "${var.customer}-${var.environment}-vpc"
+  name = coalesce(var.name, "${var.customer}-${var.environment}-vpc")
   azs  = slice(data.aws_availability_zones.available.names, 0, var.az_count)
 
   private_tag = {
