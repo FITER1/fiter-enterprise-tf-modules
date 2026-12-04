@@ -29,6 +29,7 @@ data "aws_iam_policy_document" "ssm_permission" {
 }
 
 module "eventbridge_scheduler_role" {
+  count  = var.enable_scheduler ? 1 : 0
   source = "../generic_iam_role"
 
   create_policy         = true
@@ -39,9 +40,14 @@ module "eventbridge_scheduler_role" {
   common_tags           = local.tags
 }
 
+moved {
+  from = module.eventbridge_scheduler_role
+  to   = module.eventbridge_scheduler_role[0]
+}
+
 module "eventbridge_scaler" {
   for_each = {
-    for schedule in var.cron_schedules : schedule.name => schedule
+    for schedule in var.cron_schedules : schedule.name => schedule if var.enable_scheduler
   }
 
   source  = "terraform-aws-modules/eventbridge/aws"
@@ -57,7 +63,7 @@ module "eventbridge_scaler" {
       schedule_expression = each.value.schedule_expression
       timezone            = var.scheduler_timezone
       arn                 = "arn:aws:scheduler:::aws-sdk:ssm:startAutomationExecution"
-      role_arn            = module.eventbridge_scheduler_role.arn
+      role_arn            = module.eventbridge_scheduler_role[0].arn
       input = jsonencode({
         DocumentName = local.cron_actions[each.value.action]
         Parameters = {
