@@ -5,7 +5,7 @@ variable "create" {
 }
 
 variable "mode" {
-  description = "Security service mode. org: baseline only, org-level services come from security-org. account: baseline plus GuardDuty, Security Hub and Access Analyzer in this account. none: baseline only."
+  description = "Security service mode. org: baseline only, org-level services come from security-org. account: baseline plus GuardDuty, Security Hub and Access Analyzer in this account, each toggleable via enable_guardduty, enable_securityhub and enable_access_analyzer. none: baseline only."
   type        = string
   default     = "org"
 
@@ -117,6 +117,24 @@ variable "access_analyzer_name" {
   description = "Name of the ACCOUNT-type Access Analyzer created in account mode."
   type        = string
   default     = "account-analyzer"
+}
+
+variable "enable_guardduty" {
+  description = "Create the GuardDuty detector and its features. Account mode only. Setting false on an applied stack destroys the detector and its findings history."
+  type        = bool
+  default     = true
+}
+
+variable "enable_securityhub" {
+  description = "Create the Security Hub account and the AWS Foundational Security Best Practices subscription. Account mode only. Setting false on an applied stack destroys the Security Hub account and subscription."
+  type        = bool
+  default     = true
+}
+
+variable "enable_access_analyzer" {
+  description = "Create the ACCOUNT-type Access Analyzer. Account mode only. Setting false on an applied stack destroys the analyzer."
+  type        = bool
+  default     = true
 }
 
 variable "tags" {

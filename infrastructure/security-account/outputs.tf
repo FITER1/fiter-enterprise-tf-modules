@@ -9,16 +9,16 @@ output "config_delivery_channel_name" {
 }
 
 output "guardduty_detector_id" {
-  description = "GuardDuty detector ID. Null unless mode is account."
+  description = "GuardDuty detector ID. Null unless mode is account and enable_guardduty is true."
   value       = one(aws_guardduty_detector.this[*].id)
 }
 
 output "securityhub_account_id" {
-  description = "Security Hub account ID. Null unless mode is account."
+  description = "Security Hub account ID. Null unless mode is account and enable_securityhub is true."
   value       = one(aws_securityhub_account.this[*].id)
 }
 
 output "access_analyzer_arn" {
-  description = "Access Analyzer ARN. Null unless mode is account."
+  description = "Access Analyzer ARN. Null unless mode is account and enable_access_analyzer is true."
   value       = one(aws_accessanalyzer_analyzer.this[*].arn)
 }

@@ -8,7 +8,7 @@
  * ## Modes
  *
  * - `org`: baseline only. GuardDuty, Security Hub and Access Analyzer are managed organization-wide by the security-org module.
- * - `account`: baseline plus a GuardDuty detector (foundational detections only by default; the optional features in `guardduty_features` are all disabled unless you set them true), a Security Hub account with the AWS Foundational Security Best Practices standard for the current region, and an ACCOUNT-type IAM Access Analyzer.
+ * - `account`: baseline plus a GuardDuty detector (foundational detections only by default; the optional features in `guardduty_features` are all disabled unless you set them true), a Security Hub account with the AWS Foundational Security Best Practices standard for the current region, and an ACCOUNT-type IAM Access Analyzer. Each service has its own toggle (`enable_guardduty`, `enable_securityhub`, `enable_access_analyzer`, all default true), so for example a workload account can keep GuardDuty org-managed and run only Security Hub and the analyzer. Security Hub with `enable_config_recorder = false` yields degraded FSBP findings (controls evaluate Config data). Setting a toggle to false on an applied stack destroys that service's resources.
  * - `none`: baseline only.
  *
  * ## Baseline (every mode, each with its own toggle)
@@ -45,13 +45,16 @@ locals {
     RDS_LOGIN_EVENTS       = false
     LAMBDA_NETWORK_LOGS    = false
   }, var.guardduty_features)
-  account_mode    = var.create && var.mode == "account"
-  config_enabled  = var.create && var.enable_config_recorder
-  partition       = one(data.aws_partition.current[*].partition)
-  account_id      = one(data.aws_caller_identity.current[*].account_id)
-  region          = one(data.aws_region.current[*].region)
-  config_role_arn = local.config_enabled ? "arn:${local.partition}:iam::${local.account_id}:role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig" : null
-  fsbp_arn        = local.account_mode ? "arn:${local.partition}:securityhub:${local.region}::standards/aws-foundational-security-best-practices/v/1.0.0" : null
+  account_mode            = var.create && var.mode == "account"
+  guardduty_enabled       = local.account_mode && var.enable_guardduty
+  securityhub_enabled     = local.account_mode && var.enable_securityhub
+  access_analyzer_enabled = local.account_mode && var.enable_access_analyzer
+  config_enabled          = var.create && var.enable_config_recorder
+  partition               = one(data.aws_partition.current[*].partition)
+  account_id              = one(data.aws_caller_identity.current[*].account_id)
+  region                  = one(data.aws_region.current[*].region)
+  config_role_arn         = local.config_enabled ? "arn:${local.partition}:iam::${local.account_id}:role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig" : null
+  fsbp_arn                = local.securityhub_enabled ? "arn:${local.partition}:securityhub:${local.region}::standards/aws-foundational-security-best-practices/v/1.0.0" : null
 }
 
 resource "aws_iam_service_linked_role" "config" {
@@ -122,14 +125,14 @@ resource "aws_ebs_default_kms_key" "this" {
 }
 
 resource "aws_guardduty_detector" "this" {
-  count = local.account_mode ? 1 : 0
+  count = local.guardduty_enabled ? 1 : 0
 
   enable = true
   tags   = var.tags
 }
 
 resource "aws_guardduty_detector_feature" "this" {
-  for_each = local.account_mode ? local.guardduty_features : {}
+  for_each = local.guardduty_enabled ? local.guardduty_features : {}
 
   detector_id = aws_guardduty_detector.this[0].id
   name        = each.key
@@ -137,13 +140,13 @@ resource "aws_guardduty_detector_feature" "this" {
 }
 
 resource "aws_securityhub_account" "this" {
-  count = local.account_mode ? 1 : 0
+  count = local.securityhub_enabled ? 1 : 0
 
   enable_default_standards = false
 }
 
 resource "aws_securityhub_standards_subscription" "fsbp" {
-  count = local.account_mode ? 1 : 0
+  count = local.securityhub_enabled ? 1 : 0
 
   standards_arn = local.fsbp_arn
 
@@ -151,7 +154,7 @@ resource "aws_securityhub_standards_subscription" "fsbp" {
 }
 
 resource "aws_accessanalyzer_analyzer" "this" {
-  count = local.account_mode ? 1 : 0
+  count = local.access_analyzer_enabled ? 1 : 0
 
   analyzer_name = var.access_analyzer_name
   type          = "ACCOUNT"
