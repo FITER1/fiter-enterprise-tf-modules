@@ -60,8 +60,8 @@ variable "vpc_endpoint_subnet_type" {
   default     = "private"
 
   validation {
-    condition     = contains(["private", "intra"], var.vpc_endpoint_subnet_type)
-    error_message = "vpc_endpoint_subnet_type must be private or intra."
+    condition     = contains(["private", "intra"], var.vpc_endpoint_subnet_type) && (var.vpc_endpoint_subnet_type != "intra" || var.create_intra_subnets)
+    error_message = "vpc_endpoint_subnet_type must be private or intra; intra requires create_intra_subnets."
   }
 }
 
