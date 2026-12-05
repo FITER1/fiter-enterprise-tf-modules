@@ -69,6 +69,7 @@ module "ec2" {
   subnet_id                   = local.subnet_id
   ignore_ami_changes          = var.ignore_ami_changes
   create_eip                  = var.create_eip
+  create_security_group       = var.create_instance_security_group
   create_iam_instance_profile = true
   iam_role_name               = var.instance_name
   iam_role_description        = "IAM role for ${var.instance_name} EC2 instance"
