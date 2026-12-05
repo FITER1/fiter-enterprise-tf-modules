@@ -119,6 +119,24 @@ variable "access_analyzer_name" {
   default     = "account-analyzer"
 }
 
+variable "enable_guardduty" {
+  description = "Create the GuardDuty detector and its features. Account mode only."
+  type        = bool
+  default     = true
+}
+
+variable "enable_securityhub" {
+  description = "Create the Security Hub account and the AWS Foundational Security Best Practices subscription. Account mode only."
+  type        = bool
+  default     = true
+}
+
+variable "enable_access_analyzer" {
+  description = "Create the ACCOUNT-type Access Analyzer. Account mode only."
+  type        = bool
+  default     = true
+}
+
 variable "tags" {
   description = "Tags applied to resources that support them."
   type        = map(string)
