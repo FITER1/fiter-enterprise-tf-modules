@@ -54,6 +54,23 @@ variable "vpc_gateway_endpoints" {
   default     = []
 }
 
+variable "vpc_endpoint_subnet_type" {
+  type        = string
+  description = "(Optional) Subnet tier for interface endpoints: private or intra. intra requires create_intra_subnets"
+  default     = "private"
+
+  validation {
+    condition     = contains(["private", "intra"], var.vpc_endpoint_subnet_type)
+    error_message = "vpc_endpoint_subnet_type must be private or intra."
+  }
+}
+
+variable "vpc_endpoints_security_group_name_prefix" {
+  type        = string
+  description = "(Optional) Name prefix for the VPC endpoints security group. Defaults to <vpc name>-endpoints-"
+  default     = null
+}
+
 variable "az_count" {
   type        = number
   description = "(Optional) Number of Availability Zones to spread the public, private and database subnet tiers across"
