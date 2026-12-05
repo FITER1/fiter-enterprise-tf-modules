@@ -224,6 +224,11 @@ variable "ebs_csi_role_arn" {
   type        = string
   description = "Existing IAM role ARN for the aws-ebs-csi-driver addon. Overrides the module-created IRSA role when set"
   default     = null
+
+  validation {
+    condition     = var.ebs_csi_role_arn == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:role/", var.ebs_csi_role_arn))
+    error_message = "ebs_csi_role_arn must be null or an IAM role ARN."
+  }
 }
 
 variable "addon_resolve_conflicts_on_update" {
