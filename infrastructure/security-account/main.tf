@@ -8,7 +8,7 @@
  * ## Modes
  *
  * - `org`: baseline only. GuardDuty, Security Hub and Access Analyzer are managed organization-wide by the security-org module.
- * - `account`: baseline plus a GuardDuty detector (foundational detections only by default; the optional features in `guardduty_features` are all disabled unless you set them true), a Security Hub account with the AWS Foundational Security Best Practices standard for the current region, and an ACCOUNT-type IAM Access Analyzer. Each service has its own toggle (`enable_guardduty`, `enable_securityhub`, `enable_access_analyzer`, all default true), so for example a workload account can keep GuardDuty org-managed and run only Security Hub and the analyzer.
+ * - `account`: baseline plus a GuardDuty detector (foundational detections only by default; the optional features in `guardduty_features` are all disabled unless you set them true), a Security Hub account with the AWS Foundational Security Best Practices standard for the current region, and an ACCOUNT-type IAM Access Analyzer. Each service has its own toggle (`enable_guardduty`, `enable_securityhub`, `enable_access_analyzer`, all default true), so for example a workload account can keep GuardDuty org-managed and run only Security Hub and the analyzer. Security Hub with `enable_config_recorder = false` yields degraded FSBP findings (controls evaluate Config data). Setting a toggle to false on an applied stack destroys that service's resources.
  * - `none`: baseline only.
  *
  * ## Baseline (every mode, each with its own toggle)
