@@ -130,6 +130,12 @@ variable "allow_vpc_cidr_ingress" {
   default     = true
 }
 
+variable "egress_cidr_ipv4" {
+  description = "IPv4 CIDR allowed for all-protocol egress from the database security group"
+  type        = string
+  default     = "0.0.0.0/0"
+}
+
 variable "rds_subnets" {
   description = "VPC Subnets to Deploy RDS In"
   type        = list(string)
