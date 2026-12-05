@@ -134,6 +134,11 @@ variable "egress_cidr_ipv4" {
   description = "IPv4 CIDR allowed for all-protocol egress from the database security group"
   type        = string
   default     = "0.0.0.0/0"
+
+  validation {
+    condition     = can(cidrhost(var.egress_cidr_ipv4, 0))
+    error_message = "egress_cidr_ipv4 must be a valid IPv4 CIDR."
+  }
 }
 
 variable "rds_subnets" {
