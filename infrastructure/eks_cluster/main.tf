@@ -63,7 +63,7 @@ module "eks" {
   addons = merge({
     coredns = merge({
       resolve_conflicts_on_create = "OVERWRITE"
-      resolve_conflicts_on_update = "OVERWRITE"
+      resolve_conflicts_on_update = var.addon_resolve_conflicts_on_update
       configuration_values = var.enable_private_zone ? jsonencode({
         corefile = <<-EOT
           .:53 {
@@ -93,11 +93,11 @@ module "eks" {
     }, lookup(var.addon_versions, "coredns", null) != null ? { addon_version = var.addon_versions["coredns"] } : { most_recent = true })
     kube-proxy = merge({
       resolve_conflicts_on_create = "OVERWRITE"
-      resolve_conflicts_on_update = "OVERWRITE"
+      resolve_conflicts_on_update = var.addon_resolve_conflicts_on_update
     }, lookup(var.addon_versions, "kube-proxy", null) != null ? { addon_version = var.addon_versions["kube-proxy"] } : { most_recent = true })
     vpc-cni = merge({
       resolve_conflicts_on_create = "OVERWRITE"
-      resolve_conflicts_on_update = "OVERWRITE"
+      resolve_conflicts_on_update = var.addon_resolve_conflicts_on_update
       before_compute              = true
       configuration_values = var.enable_vpc_cni_prefix_delegation ? jsonencode({
         env = {
@@ -107,13 +107,13 @@ module "eks" {
     }, lookup(var.addon_versions, "vpc-cni", null) != null ? { addon_version = var.addon_versions["vpc-cni"] } : { most_recent = true })
     aws-ebs-csi-driver = merge({
       resolve_conflicts_on_create = "OVERWRITE"
-      resolve_conflicts_on_update = "OVERWRITE"
-      service_account_role_arn    = var.enable_ebs_csi_irsa ? module.aws_ebs_csi_iam_service_account.arn : null
+      resolve_conflicts_on_update = var.addon_resolve_conflicts_on_update
+      service_account_role_arn    = var.ebs_csi_role_arn != null ? var.ebs_csi_role_arn : (var.enable_ebs_csi_irsa ? module.aws_ebs_csi_iam_service_account.arn : null)
     }, lookup(var.addon_versions, "aws-ebs-csi-driver", null) != null ? { addon_version = var.addon_versions["aws-ebs-csi-driver"] } : { most_recent = true })
     }, var.enable_pod_identity_agent_addon ? {
     eks-pod-identity-agent = {
       resolve_conflicts_on_create = "OVERWRITE"
-      resolve_conflicts_on_update = "OVERWRITE"
+      resolve_conflicts_on_update = var.addon_resolve_conflicts_on_update
       most_recent                 = true
       before_compute              = true
     }
@@ -182,7 +182,8 @@ module "eks" {
           }
         }
       })
-      tags = lookup(value, "tags", {})
+      enable_monitoring = lookup(value, "enable_monitoring", false)
+      tags              = lookup(value, "tags", {})
     }
   }
 
