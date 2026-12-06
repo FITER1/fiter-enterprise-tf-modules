@@ -220,6 +220,28 @@ variable "enable_ebs_csi_irsa" {
   default     = true
 }
 
+variable "ebs_csi_role_arn" {
+  type        = string
+  description = "Existing IAM role ARN for the aws-ebs-csi-driver addon. Overrides the module-created IRSA role when set"
+  default     = null
+
+  validation {
+    condition     = var.ebs_csi_role_arn == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:role/", var.ebs_csi_role_arn))
+    error_message = "ebs_csi_role_arn must be null or an IAM role ARN."
+  }
+}
+
+variable "addon_resolve_conflicts_on_update" {
+  type        = string
+  description = "resolve_conflicts_on_update applied to all EKS addons"
+  default     = "OVERWRITE"
+
+  validation {
+    condition     = contains(["NONE", "OVERWRITE", "PRESERVE"], var.addon_resolve_conflicts_on_update)
+    error_message = "Must be one of NONE, OVERWRITE, PRESERVE."
+  }
+}
+
 variable "enable_ebs_encryption" {
   type        = bool
   description = "Create the EBS KMS keys and policy and encrypt node root volumes with them. Set false only on new or adopted clusters: on an existing cluster it schedules deletion of the EBS KMS keys, making volumes encrypted with them unreadable"

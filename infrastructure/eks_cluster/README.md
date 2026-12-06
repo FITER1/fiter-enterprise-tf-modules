@@ -114,6 +114,7 @@ module "eks" {
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
 | <a name="input_additional_cluster_policies"></a> [additional\_cluster\_policies](#input\_additional\_cluster\_policies) | Additional Policies to attach to the EKS Cluster | `map(any)` | `{}` | no |
+| <a name="input_addon_resolve_conflicts_on_update"></a> [addon\_resolve\_conflicts\_on\_update](#input\_addon\_resolve\_conflicts\_on\_update) | resolve\_conflicts\_on\_update applied to all EKS addons | `string` | `"OVERWRITE"` | no |
 | <a name="input_addon_versions"></a> [addon\_versions](#input\_addon\_versions) | Pinned addon versions keyed by addon name (vpc-cni, coredns, kube-proxy, aws-ebs-csi-driver). Unlisted addons use most\_recent | `map(string)` | `{}` | no |
 | <a name="input_assume_role_arn"></a> [assume\_role\_arn](#input\_assume\_role\_arn) | Terraform Role to Assume | `string` | `""` | no |
 | <a name="input_authentication_mode"></a> [authentication\_mode](#input\_authentication\_mode) | Authentication Mode for EKS Cluster | `string` | `"API_AND_CONFIG_MAP"` | no |
@@ -131,6 +132,7 @@ module "eks" {
 | <a name="input_create_secrets_kms_key"></a> [create\_secrets\_kms\_key](#input\_create\_secrets\_kms\_key) | Create a KMS key and enable envelope encryption of cluster secrets. Enabling on an existing cluster is irreversible; setting false on a cluster that already has secrets encryption forces cluster replacement | `bool` | `true` | no |
 | <a name="input_customer"></a> [customer](#input\_customer) | (Required) Name of Customer. ex: Fiter | `string` | n/a | yes |
 | <a name="input_disable_api_termination"></a> [disable\_api\_termination](#input\_disable\_api\_termination) | If true, enables termination protection on the EKS cluster EC2 instances | `bool` | `true` | no |
+| <a name="input_ebs_csi_role_arn"></a> [ebs\_csi\_role\_arn](#input\_ebs\_csi\_role\_arn) | Existing IAM role ARN for the aws-ebs-csi-driver addon. Overrides the module-created IRSA role when set | `string` | `null` | no |
 | <a name="input_eks_access_entries"></a> [eks\_access\_entries](#input\_eks\_access\_entries) | Map of EKS Access Entries | <pre>map(object({<br/>    principal_arn     = string<br/>    kubernetes_groups = optional(list(string))<br/>    type              = optional(string, "STANDARD")<br/>    user_name         = optional(string)<br/>    tags              = optional(map(string), {})<br/>    policy_associations = optional(map(object({<br/>      policy_arn = string<br/>      access_scope = object({<br/>        type       = string<br/>        namespaces = optional(list(string))<br/>      })<br/>    })), {})<br/>  }))</pre> | `{}` | no |
 | <a name="input_enable_cluster_creator_admin_permissions"></a> [enable\_cluster\_creator\_admin\_permissions](#input\_enable\_cluster\_creator\_admin\_permissions) | Add the Terraform caller as cluster admin through an access entry | `bool` | `true` | no |
 | <a name="input_enable_ebs_csi_irsa"></a> [enable\_ebs\_csi\_irsa](#input\_enable\_ebs\_csi\_irsa) | Create the EBS CSI IRSA role and attach it to the aws-ebs-csi-driver addon | `bool` | `true` | no |
