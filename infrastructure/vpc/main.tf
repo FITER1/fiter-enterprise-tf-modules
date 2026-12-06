@@ -72,9 +72,9 @@ module "endpoints" {
   version                    = "~> 6.0"
   vpc_id                     = module.vpc.vpc_id
   create_security_group      = true
-  subnet_ids                 = module.vpc.private_subnets
+  subnet_ids                 = var.vpc_endpoint_subnet_type == "intra" ? module.vpc.intra_subnets : module.vpc.private_subnets
   endpoints                  = local.endpoints
-  security_group_name_prefix = "${local.name}-endpoints-"
+  security_group_name_prefix = coalesce(var.vpc_endpoints_security_group_name_prefix, "${local.name}-endpoints-")
   security_group_description = "VPC endpoint security group"
   security_group_rules = {
     ingress_https = {

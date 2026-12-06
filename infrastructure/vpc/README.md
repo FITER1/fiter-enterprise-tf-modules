@@ -115,6 +115,8 @@ module "vpc_tiered" {
 | <a name="input_public_subnet_extra_tags"></a> [public\_subnet\_extra\_tags](#input\_public\_subnet\_extra\_tags) | (Optional) Additional tags for public subnets; overrides module tags on key collision | `map(string)` | `{}` | no |
 | <a name="input_single_nat_gateway"></a> [single\_nat\_gateway](#input\_single\_nat\_gateway) | (Optional) Should be true if you want to provision a single shared NAT Gateway across all of your private networks | `bool` | `true` | no |
 | <a name="input_vpc_cidr"></a> [vpc\_cidr](#input\_vpc\_cidr) | (Required) VPC Cidr | `string` | n/a | yes |
+| <a name="input_vpc_endpoint_subnet_type"></a> [vpc\_endpoint\_subnet\_type](#input\_vpc\_endpoint\_subnet\_type) | (Optional) Subnet tier for interface endpoints: private or intra. intra requires create\_intra\_subnets | `string` | `"private"` | no |
+| <a name="input_vpc_endpoints_security_group_name_prefix"></a> [vpc\_endpoints\_security\_group\_name\_prefix](#input\_vpc\_endpoints\_security\_group\_name\_prefix) | (Optional) Name prefix for the VPC endpoints security group. Defaults to <vpc name>-endpoints- | `string` | `null` | no |
 | <a name="input_vpc_gateway_endpoints"></a> [vpc\_gateway\_endpoints](#input\_vpc\_gateway\_endpoints) | List of Services to create VPC Gateway Endpoints. Used for Private Clusters | `list(string)` | `[]` | no |
 | <a name="input_vpc_interface_endpoints"></a> [vpc\_interface\_endpoints](#input\_vpc\_interface\_endpoints) | List of Services to create VPC interface Endpoints. Used for Private Clusters | `list(string)` | `[]` | no |
 | <a name="input_vpc_tags"></a> [vpc\_tags](#input\_vpc\_tags) | (Optional) Additional tags for the VPC | `map(string)` | `{}` | no |
