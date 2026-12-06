@@ -198,6 +198,7 @@ module "rds" {
 | <a name="input_db_port"></a> [db\_port](#input\_db\_port) | Database Port to Use | `number` | `3306` | no |
 | <a name="input_db_storage_size"></a> [db\_storage\_size](#input\_db\_storage\_size) | Size of RDS storage in GB | `number` | `"50"` | no |
 | <a name="input_disable_rds_public_access"></a> [disable\_rds\_public\_access](#input\_disable\_rds\_public\_access) | Turn Off Public RDS Access | `bool` | `false` | no |
+| <a name="input_egress_cidr_ipv4"></a> [egress\_cidr\_ipv4](#input\_egress\_cidr\_ipv4) | IPv4 CIDR allowed for all-protocol egress from the database security group | `string` | `"0.0.0.0/0"` | no |
 | <a name="input_enable_multi_az"></a> [enable\_multi\_az](#input\_enable\_multi\_az) | Enable Multi-AZ Cluster | `bool` | `false` | no |
 | <a name="input_enable_scheduler"></a> [enable\_scheduler](#input\_enable\_scheduler) | Create the EventBridge scheduler IAM role and schedules | `bool` | `true` | no |
 | <a name="input_encrypt_db_storage"></a> [encrypt\_db\_storage](#input\_encrypt\_db\_storage) | Enable Storage Encryption | `bool` | `true` | no |
