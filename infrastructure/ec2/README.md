@@ -106,6 +106,7 @@ module "ec2" {
 | <a name="input_ami_image_id"></a> [ami\_image\_id](#input\_ami\_image\_id) | ID of AMI to use for the instance | `string` | `""` | no |
 | <a name="input_associate_public_ip_address"></a> [associate\_public\_ip\_address](#input\_associate\_public\_ip\_address) | Whether to associate a public IP address with an instance in a VPC | `bool` | `null` | no |
 | <a name="input_create_eip"></a> [create\_eip](#input\_create\_eip) | Whether to create an Elastic IP for the instance | `bool` | `false` | no |
+| <a name="input_create_instance_security_group"></a> [create\_instance\_security\_group](#input\_create\_instance\_security\_group) | Create the ec2-instance submodule's own security group, attached alongside the module's security groups | `bool` | `true` | no |
 | <a name="input_create_key_pair"></a> [create\_key\_pair](#input\_create\_key\_pair) | Create AWS Key Pair, Set to False if Key already exists in AWS | `bool` | `false` | no |
 | <a name="input_create_security_group"></a> [create\_security\_group](#input\_create\_security\_group) | Create EC2 Security Group, Set to False to Use Existing Security Group | `bool` | `true` | no |
 | <a name="input_create_timeout"></a> [create\_timeout](#input\_create\_timeout) | value of the timeout to create the resource | `string` | `"10m"` | no |

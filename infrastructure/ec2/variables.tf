@@ -62,6 +62,12 @@ variable "create_security_group" {
   description = "Create EC2 Security Group, Set to False to Use Existing Security Group"
 }
 
+variable "create_instance_security_group" {
+  type        = bool
+  default     = true
+  description = "Create the ec2-instance submodule's own security group, attached alongside the module's security groups"
+}
+
 variable "security_group_ids" {
   type        = list(string)
   description = "List of Existing Security Groups to Use, Ignored if Create Security Group is enabled"
