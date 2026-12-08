@@ -86,7 +86,7 @@ resource "aws_iam_policy" "terraform_policy" {
           "sts:GetServiceBearerToken",
           "secretsmanager:*",
           "elasticache:*",
-          "scheduler:*"
+          "scheduler:*", "config:*", "securityhub:*", "guardduty:*", "access-analyzer:*"
         ]
         Effect   = "Allow"
         Resource = "*"
@@ -104,7 +104,6 @@ resource "aws_iam_policy" "terraform_policy" {
           "cur:*",
           "freetier:*",
           "billing:*",
-          "config:*",
           "directconnect:*",
           "aws-marketplace:*",
           "aws-marketplace-management:*",
