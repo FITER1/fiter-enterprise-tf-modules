@@ -253,3 +253,21 @@ variable "enable_karpenter" {
   description = "Create the Karpenter IAM, SQS and access entry resources"
   default     = true
 }
+
+variable "cluster_iam_role_use_name_prefix" {
+  type        = bool
+  description = "Use name_prefix for the cluster IAM role; set false when <customer>-<environment>-role- exceeds 38 chars"
+  default     = true
+}
+
+variable "ebs_csi_iam_role_use_name_prefix" {
+  type        = bool
+  description = "Use name_prefix for the EBS CSI IRSA role; set false when <customer>-<environment>-aws-ebs-csi- exceeds 38 chars"
+  default     = true
+}
+
+variable "karpenter_node_iam_role_use_name_prefix" {
+  type        = bool
+  description = "Use name_prefix for the Karpenter node IAM role; set false when the generated prefix exceeds 38 chars"
+  default     = true
+}
