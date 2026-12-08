@@ -124,6 +124,7 @@ module "eks" {
   security_group_name        = "${local.prefix}-sg"
   prefix_separator           = "-"
   iam_role_name              = "${local.prefix}-role"
+  iam_role_use_name_prefix   = var.cluster_iam_role_use_name_prefix
 
   endpoint_public_access       = var.cluster_endpoint_public_access
   endpoint_public_access_cidrs = var.cluster_endpoint_public_access_cidrs
@@ -290,6 +291,7 @@ module "aws_ebs_csi_iam_service_account" {
   create                = var.enable_ebs_csi_irsa
   attach_ebs_csi_policy = true
   name                  = "${local.prefix}-aws-ebs-csi"
+  use_name_prefix       = var.ebs_csi_iam_role_use_name_prefix
   oidc_providers = {
     this = {
       provider_arn               = module.eks.oidc_provider_arn
@@ -310,6 +312,7 @@ module "karpenter" {
   namespace                       = var.karpenter_namespace
   enable_inline_policy            = true
   service_account                 = var.karpenter_service_account
+  node_iam_role_use_name_prefix   = var.karpenter_node_iam_role_use_name_prefix
   node_iam_role_additional_policies = merge({
     AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   }, var.additional_cluster_policies)
