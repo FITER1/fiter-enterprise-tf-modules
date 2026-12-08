@@ -86,7 +86,11 @@ resource "aws_iam_policy" "terraform_policy" {
           "sts:GetServiceBearerToken",
           "secretsmanager:*",
           "elasticache:*",
-          "scheduler:*", "config:*", "securityhub:*", "guardduty:*", "access-analyzer:*"
+          "scheduler:*",
+          "config:*",
+          "securityhub:*",
+          "guardduty:*",
+          "access-analyzer:*"
         ]
         Effect   = "Allow"
         Resource = "*"
