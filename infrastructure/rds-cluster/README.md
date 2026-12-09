@@ -1,4 +1,4 @@
-<!-- DO NOT UPDATE: Document auto-generated! -->
+<!-- BEGIN_TF_DOCS -->
 # AWS RDS Aurora PostgreSQL Cluster Module
 
 Provisioned Aurora PostgreSQL cluster on `terraform-aws-modules/rds-aurora/aws`.
@@ -17,7 +17,7 @@ Aurora Standard storage, managed master password in Secrets Manager, dedicated s
 
 | Name | Version |
 |------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.38.0 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 6.61 |
 | <a name="provider_random"></a> [random](#provider\_random) | >= 3.0 |
 
 ## Usage
@@ -153,4 +153,4 @@ module "rds_cluster" {
 | <a name="output_cluster_reader_endpoint"></a> [cluster\_reader\_endpoint](#output\_cluster\_reader\_endpoint) | Reader endpoint of the cluster (resolves to the writer when no reader exists) |
 | <a name="output_security_group_id"></a> [security\_group\_id](#output\_security\_group\_id) | Security group ID of the cluster |
 | <a name="output_writer_instance_identifier"></a> [writer\_instance\_identifier](#output\_writer\_instance\_identifier) | Identifier of the instance keyed `writer` (may be the reader after a failover) |
-<!-- End of Document -->
+<!-- END_TF_DOCS -->
