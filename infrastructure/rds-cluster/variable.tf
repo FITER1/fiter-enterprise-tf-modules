@@ -107,7 +107,7 @@ variable "kms_key_id" {
 variable "ca_cert_identifier" {
   type        = string
   default     = "rds-ca-rsa2048-g1"
-  description = "See Certificate Authority on RDS Page"
+  description = "CA certificate identifier, applied per instance (cluster-level is Multi-AZ DB cluster only)"
 }
 
 variable "vpc_id" {
@@ -187,7 +187,7 @@ variable "skip_final_snapshot" {
 
 variable "final_snapshot_identifier_prefix" {
   type        = string
-  description = "Final snapshot identifier is `<prefix>-<db_identifier>` when skip_final_snapshot is false"
+  description = "Final snapshot identifier is `<prefix>-<db_identifier>-<random hex>` when skip_final_snapshot is false"
   default     = "final"
 }
 
@@ -225,6 +225,60 @@ variable "create_monitoring_role" {
   type        = bool
   description = "Create the enhanced monitoring IAM role (only when monitoring_interval > 0)"
   default     = false
+}
+
+variable "performance_insights_kms_key_id" {
+  type        = string
+  description = "KMS key ARN for Performance Insights. Defaults to the aws/rds key"
+  default     = null
+}
+
+variable "database_insights_mode" {
+  type        = string
+  description = "Database Insights mode: standard or advanced. null = standard"
+  default     = null
+}
+
+variable "snapshot_identifier" {
+  type        = string
+  description = "Cluster snapshot to restore from. Master username and DB name come from the snapshot; engine_version must be >= the snapshot's. Changes after creation are ignored"
+  default     = null
+}
+
+variable "restore_to_point_in_time" {
+  type = object({
+    restore_to_time            = optional(string)
+    restore_type               = optional(string)
+    source_cluster_identifier  = optional(string)
+    source_cluster_resource_id = optional(string)
+    use_latest_restorable_time = optional(bool)
+  })
+  description = "Clone or point-in-time restore of an existing Aurora cluster"
+  default     = null
+}
+
+variable "create_cloudwatch_log_group" {
+  type        = bool
+  description = "Manage the CloudWatch log groups for exported logs"
+  default     = true
+}
+
+variable "cloudwatch_log_group_retention_in_days" {
+  type        = number
+  description = "Retention in days of the exported log groups"
+  default     = 30
+}
+
+variable "copy_tags_to_snapshot" {
+  type        = bool
+  description = "Copy cluster tags to snapshots"
+  default     = true
+}
+
+variable "auto_minor_version_upgrade" {
+  type        = bool
+  description = "Apply minor engine upgrades automatically on instances"
+  default     = true
 }
 
 variable "tags" {

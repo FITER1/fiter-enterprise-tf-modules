@@ -36,6 +36,12 @@ module "rds_cluster" {
   allow_self_ingress        = true
   disable_rds_public_access = true
 
+  # Observability
+  performance_insights_enabled          = true
+  performance_insights_retention_period = 7
+  monitoring_interval                   = 60
+  create_monitoring_role                = true
+
   skip_final_snapshot      = true # set to false in production to retain a final snapshot on destroy
   rds_db_delete_protection = false
 

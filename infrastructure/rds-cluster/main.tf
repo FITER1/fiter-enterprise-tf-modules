@@ -21,7 +21,11 @@ module "aurora" {
   storage_type                = var.storage_type
   storage_encrypted           = var.encrypt_db_storage
   kms_key_id                  = var.kms_key_id
-  cluster_ca_cert_identifier  = var.ca_cert_identifier
+  copy_tags_to_snapshot       = var.copy_tags_to_snapshot
+  database_insights_mode      = var.database_insights_mode
+
+  snapshot_identifier      = var.snapshot_identifier
+  restore_to_point_in_time = var.restore_to_point_in_time
 
   instances = {
     for k, v in local.instances : k => merge(v, {
@@ -51,19 +55,26 @@ module "aurora" {
   preferred_backup_window      = var.backup_window
   preferred_maintenance_window = var.maintenance_window
   skip_final_snapshot          = var.skip_final_snapshot
-  final_snapshot_identifier    = var.skip_final_snapshot ? null : "${var.final_snapshot_identifier_prefix}-${var.db_identifier}"
+  final_snapshot_identifier    = var.skip_final_snapshot ? null : "${var.final_snapshot_identifier_prefix}-${var.db_identifier}-${random_id.final_snapshot.hex}"
   deletion_protection          = var.rds_db_delete_protection
   apply_immediately            = var.apply_immediately
 
   enabled_cloudwatch_logs_exports = var.enabled_cloudwatch_logs_exports
 
-  cluster_performance_insights_enabled          = var.performance_insights_enabled
-  cluster_performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null
-  cluster_monitoring_interval                   = var.monitoring_interval
-  create_monitoring_role                        = var.create_monitoring_role
-  iam_role_name                                 = "${var.db_identifier}RDSMonitoringRole"
+  create_cloudwatch_log_group            = var.create_cloudwatch_log_group
+  cloudwatch_log_group_retention_in_days = var.cloudwatch_log_group_retention_in_days
+
+  create_monitoring_role = var.create_monitoring_role
+  iam_role_name          = "${var.db_identifier}RDSMonitoringRole"
 
   tags = local.tags
+}
+
+resource "random_id" "final_snapshot" {
+  byte_length = 4
+  keepers = {
+    db_identifier = var.db_identifier
+  }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "self" {
