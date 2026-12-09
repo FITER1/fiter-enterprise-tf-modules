@@ -2,7 +2,7 @@
 # RDS Credential Manager
 This Terraform configuration defines a module for managing AWS Lambda functions that handle RDS credential management.
 Function can be created as a zip file or as a Docker image. The Generated Credentials are stored in AWS Secrets manager
-as `${var.environment}/${var.database_identifier}`
+as `${var.environment}/${var.database_identifier}` by default, or `var.secret_path` when set
 
 ## Requirements
 
@@ -82,9 +82,15 @@ module "credential_manager" {
   database_admin_db   = "postgres"
   database_identifier = module.rds.db_identifier
 
-  # Lambda source — use "image" for a container image or "zip" for a packaged zip
-  function_source = "image"
-  docker_image    = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/postgres-db-manager:latest" # change to your ECR image URI
+  # Lambda source — "zip" (postgres: python3.12 + bundled psycopg3 layer, mysql: pymysql layer)
+  # or "image" for a container image (set docker_image to your ECR image URI).
+  function_source = "zip"
+  # function_source = "image"
+  # docker_image    = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/postgres-db-manager:latest"
+
+  # Optional: Secrets Manager path prefix for generated credentials (<secret_path>/<user>).
+  # Defaults to "<environment>/<database_identifier>" when omitted.
+  # secret_path = "kubernetes/example-cluster/rds/example-db"
 
   # Service users to create in the database
   db_service_users = [
@@ -149,6 +155,7 @@ module "credential_manager" {
 | <a name="input_lambda_source_path"></a> [lambda\_source\_path](#input\_lambda\_source\_path) | Optional override for the Lambda source directory, resolved relative to the consumer workspace root (path.root). When empty, the module's bundled lambdas/${var.engine}/ is used. Example: "lambdas/mysql" points at <workspace>/lambdas/mysql. | `string` | `""` | no |
 | <a name="input_name"></a> [name](#input\_name) | Name of the resource | `string` | n/a | yes |
 | <a name="input_region"></a> [region](#input\_region) | AWS region | `string` | n/a | yes |
+| <a name="input_secret_path"></a> [secret\_path](#input\_secret\_path) | Secrets Manager path prefix under which generated credentials are stored (`<secret_path>/<user>`). Also scopes the Lambda's IAM access. When null, defaults to `<environment>/<database_identifier>`. | `string` | `null` | no |
 | <a name="input_security_group_ids"></a> [security\_group\_ids](#input\_security\_group\_ids) | List of security group IDs to associate with the RDS cluster | `list(string)` | n/a | yes |
 | <a name="input_subnets"></a> [subnets](#input\_subnets) | List of subnets to use for the RDS cluster | `list(string)` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags to apply to the resources | `map(any)` | `{}` | no |

@@ -143,3 +143,9 @@ variable "database_port" {
   description = "Port number for the database"
   default     = 5432
 }
+
+variable "secret_path" {
+  type        = string
+  description = "Secrets Manager path prefix under which generated credentials are stored (`<secret_path>/<user>`). Also scopes the Lambda's IAM access. When null, defaults to `<environment>/<database_identifier>`."
+  default     = null
+}
