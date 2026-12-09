@@ -3,24 +3,46 @@ variable "db_identifier" {
   description = "Name of Database Identifier"
   validation {
     condition     = can(regex("^[0-9A-Za-z-]+$", var.db_identifier))
-    error_message = "Username should only contain numbers, letters and underscores. Only Alphanumeric values and - are allowed"
+    error_message = "Only alphanumeric characters and - are allowed"
   }
 }
 
 variable "engine" {
   type        = string
   description = "The database engine to use"
-  default     = "postgres"
+  default     = "aurora-postgresql"
   validation {
-    condition     = contains(["mysql", "postgres"], var.engine)
-    error_message = "Object can Contain the Following postgres or mysql"
+    condition     = var.engine == "aurora-postgresql"
+    error_message = "Only aurora-postgresql is supported"
   }
 }
 
 variable "engine_version" {
   type        = string
-  description = "Major engine verison of rds"
-  default     = "16"
+  description = "Aurora PostgreSQL engine version (e.g. 16.13)"
+  default     = "16.13"
+}
+
+variable "allow_major_version_upgrade" {
+  type        = bool
+  description = "Allow major engine version upgrades"
+  default     = false
+}
+
+variable "rds_family" {
+  type        = string
+  description = "Cluster parameter group family"
+  default     = "aurora-postgresql16"
+}
+
+variable "cluster_parameters" {
+  type = list(object({
+    name         = string
+    value        = string
+    apply_method = optional(string, "immediate")
+  }))
+  description = "Extra cluster parameter group parameters"
+  default     = []
 }
 
 variable "username" {
@@ -35,54 +57,50 @@ variable "initial_db_name" {
   default     = null
 }
 
-variable "vpc_id" {
-  type        = string
-  description = "Vpc to deploy the Cluster"
-}
-
-variable "monitoring_interval" {
-  type        = number
-  description = "Interval of monitoring"
-  default     = 0
-}
-
-variable "create_monitoring_role" {
+variable "manage_master_user_password" {
   type        = bool
-  description = "Flag to create monitoring role"
-  default     = false
+  description = "Let RDS manage the master user password in Secrets Manager"
+  default     = true
 }
 
-variable "rds_family" {
-  type        = string
-  description = "RDS family like mysql, aurora with version"
-  default     = "postgres16"
-}
-
-variable "vpc_availability_zones" {
-  type        = list(string)
-  description = "List of availability zones in the VPC"
-}
-
-variable "db_storage_size" {
+variable "port" {
   type        = number
-  description = "Size of RDS storage in GB"
-  default     = 100
+  description = "Port for the database"
+  default     = 5432
 }
 
 variable "instance_class" {
   type        = string
-  description = "Instance type for the cluster eg. db.t2.large"
+  description = "Instance class of the writer instance eg. db.t4g.medium"
+}
+
+variable "reader_enabled" {
+  type        = bool
+  description = "Create a reader instance (key `reader`, promotion tier 1)"
+  default     = false
+}
+
+variable "reader_instance_class" {
+  type        = string
+  description = "Instance class of the reader. Defaults to `instance_class`"
+  default     = null
 }
 
 variable "storage_type" {
   type        = string
-  description = "Storage Type"
-  default     = "gp3"
+  description = "Cluster storage type. \"\" or \"aurora\" = Aurora Standard, \"aurora-iopt1\" = I/O-Optimized"
+  default     = ""
 }
 
-variable "iops" {
-  type        = number
-  description = "IOPS to Provision"
+variable "encrypt_db_storage" {
+  type        = bool
+  description = "Enable Storage Encryption"
+  default     = true
+}
+
+variable "kms_key_id" {
+  type        = string
+  description = "KMS key ARN for storage encryption. Defaults to the aws/rds key"
   default     = null
 }
 
@@ -92,16 +110,14 @@ variable "ca_cert_identifier" {
   description = "See Certificate Authority on RDS Page"
 }
 
-variable "rds_db_delete_protection" {
-  type        = bool
-  description = "Whether aws rds/aurora database should have delete protection enabled"
-  default     = true
+variable "vpc_id" {
+  type        = string
+  description = "Vpc to deploy the Cluster"
 }
 
-variable "tags" {
-  type        = map(string)
-  description = "Tags to be applied to the resources"
-  default     = {}
+variable "subnets" {
+  type        = list(string)
+  description = "List of subnets to use for the DB subnet group"
 }
 
 variable "disable_rds_public_access" {
@@ -110,83 +126,109 @@ variable "disable_rds_public_access" {
   default     = false
 }
 
-variable "allowed_cidrs" {
-  type = list(object({
-    name        = string
-    ip          = string
-    description = string
-    port        = optional(string, null)
-  }))
-  description = "Allowed Cidrs in the Database"
+variable "allowed_security_group_ids" {
+  type        = list(string)
+  description = "Security group IDs allowed to connect on the cluster port. Order-sensitive: append new IDs"
+  default     = []
+
+  validation {
+    condition     = alltrue([for id in var.allowed_security_group_ids : can(regex("^sg-[0-9a-f]+$", id))])
+    error_message = "Each allowed_security_group_ids entry must be a security group ID (sg-xxxxxxxx)."
+  }
+}
+
+variable "allowed_cidr_blocks" {
+  type        = list(string)
+  description = "IPv4 CIDRs allowed to connect on the cluster port (e.g. the VPC CIDR). Order-sensitive: append new CIDRs"
   default     = []
 }
 
-variable "subnets" {
-  type        = list(string)
-  description = "List of subnets to use for the RDS cluster"
-}
-
-variable "security_group_rules" {
-  description = "Security group rules to apply to the RDS cluster"
-  default     = {}
-}
-
-variable "cluster_instance_override" {
-  type        = map(any)
-  description = "Instance class for the cluster"
-  default     = {}
-}
-
-variable "port" {
-  type        = number
-  description = "Port for the database"
-  default     = 5432
-}
-
-variable "enabled_cloudwatch_logs_exports" {
-  type        = list(string)
-  description = "Enabled CloudWatch logs exports"
-  default     = ["postgresql"]
-}
-
-variable "apply_immediately" {
+variable "allow_self_ingress" {
   type        = bool
-  description = "Apply changes immediately"
+  description = "Allow the cluster security group to reach itself on the cluster port"
+  default     = false
+}
+
+variable "security_group_name" {
+  type        = string
+  description = "Override the security group name. Defaults to `<db_identifier>-rds-sg`"
+  default     = null
+}
+
+variable "backup_retention_period" {
+  type        = number
+  default     = 15
+  description = "Number of Days to store Automated backup"
+}
+
+variable "backup_window" {
+  type        = string
+  description = "Daily time range for automated backups"
+  default     = "03:00-06:00"
+}
+
+variable "maintenance_window" {
+  type        = string
+  description = "Weekly time range for maintenance"
+  default     = "Mon:00:00-Mon:03:00"
+}
+
+variable "rds_db_delete_protection" {
+  type        = bool
+  description = "Whether the cluster should have delete protection enabled"
   default     = true
 }
 
 variable "skip_final_snapshot" {
   type        = bool
-  description = "Skip final snapshot"
+  description = "Skip the final DB snapshot on destroy"
   default     = true
 }
 
-variable "cluster_parameter_group" {
-  description = "Map of nested arguments for the created DB cluster parameter group"
-  type = object({
-    name            = optional(string)
-    use_name_prefix = optional(bool, true)
-    description     = optional(string)
-    family          = string
-    parameters = optional(list(object({
-      name         = string
-      value        = string
-      apply_method = optional(string, "immediate")
-    })))
-  })
-  default = null
+variable "final_snapshot_identifier_prefix" {
+  type        = string
+  description = "Final snapshot identifier is `<prefix>-<db_identifier>` when skip_final_snapshot is false"
+  default     = "final"
 }
 
-variable "security_group_ingress_rules" {
-  description = "Map of security group ingress rules to add to the security group created"
-  type        = map(any)
-  default     = {}
-  nullable    = false
+variable "apply_immediately" {
+  type        = bool
+  description = "Apply modifications immediately instead of in the next maintenance window"
+  default     = false
 }
 
-variable "security_group_egress_rules" {
-  description = "Map of security group egress rules to add to the security group created"
-  type        = map(any)
+variable "enabled_cloudwatch_logs_exports" {
+  type        = list(string)
+  description = "Log types exported to CloudWatch"
+  default     = ["postgresql"]
+}
+
+variable "performance_insights_enabled" {
+  type        = bool
+  description = "Enable Performance Insights"
+  default     = false
+}
+
+variable "performance_insights_retention_period" {
+  type        = number
+  description = "Performance Insights retention days (used when enabled)"
+  default     = 7
+}
+
+variable "monitoring_interval" {
+  type        = number
+  description = "Enhanced Monitoring interval in seconds (0 disables)"
+  default     = 0
+}
+
+variable "create_monitoring_role" {
+  type        = bool
+  description = "Create the enhanced monitoring IAM role (only when monitoring_interval > 0)"
+  default     = false
+}
+
+variable "tags" {
+  type        = map(string)
+  description = "Tags to be applied to the resources"
   default     = {}
-  nullable    = false
 }

@@ -1,4 +1,4 @@
-# Aurora PostgreSQL-compatible RDS cluster with a single writer instance.
+# Aurora PostgreSQL 16 cluster: one writer, optional reader.
 
 # --- Dependencies ---
 
@@ -16,25 +16,28 @@ module "rds_cluster" {
   source = "../"
 
   db_identifier   = "example-customer-dev-db" # alphanumeric and hyphens only
-  username        = "postgres"                # change to your preferred admin username
+  username        = "postgres"
   initial_db_name = "appdb"
 
   # Engine
-  engine         = "postgres"
-  engine_version = "16"
-  rds_family     = "postgres16"
+  engine         = "aurora-postgresql"
+  engine_version = "16.13"
+  rds_family     = "aurora-postgresql16"
 
   # Sizing
-  instance_class  = "db.t3.medium" # right-size for your workload
-  db_storage_size = 50
+  instance_class        = "db.t4g.medium"
+  reader_enabled        = false # true adds a reader instance; writer and cluster are unchanged
+  reader_instance_class = null  # defaults to instance_class
 
   # Networking
-  vpc_id                 = module.vpc.vpc_id
-  subnets                = module.vpc.private_subnets
-  vpc_availability_zones = ["eu-west-1a", "eu-west-1b"] # change to AZs in your region
-
+  vpc_id                    = module.vpc.vpc_id
+  subnets                   = module.vpc.private_subnets
+  allowed_cidr_blocks       = ["10.0.0.0/16"]
+  allow_self_ingress        = true
   disable_rds_public_access = true
-  skip_final_snapshot       = true # set to false in production to retain a final snapshot on destroy
+
+  skip_final_snapshot      = true # set to false in production to retain a final snapshot on destroy
+  rds_db_delete_protection = false
 
   tags = {
     Name        = "example-customer-dev-db"

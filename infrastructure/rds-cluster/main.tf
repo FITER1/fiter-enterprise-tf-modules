@@ -1,47 +1,79 @@
-################################################################################
-# RDS Aurora Module
-################################################################################
+/**
+ * # AWS RDS Aurora PostgreSQL Cluster Module
+ *
+ * Provisioned Aurora PostgreSQL cluster on `terraform-aws-modules/rds-aurora/aws`.
+ * One writer instance (key `writer`) plus an optional reader (key `reader`) toggled by `reader_enabled`.
+ * Aurora Standard storage, managed master password in Secrets Manager, dedicated security group.
+ */
 
 module "aurora" {
   source  = "terraform-aws-modules/rds-aurora/aws"
   version = "~> 10.0"
 
-  name                   = var.db_identifier
-  port                   = var.port
-  engine                 = var.engine
-  engine_version         = var.engine_version
-  master_username        = var.username
-  database_name          = var.initial_db_name
+  name            = var.db_identifier
+  port            = var.port
+  engine          = var.engine
+  engine_version  = var.engine_version
+  master_username = var.username
+  database_name   = var.initial_db_name
+
+  allow_major_version_upgrade = var.allow_major_version_upgrade
+  storage_type                = var.storage_type
+  storage_encrypted           = var.encrypt_db_storage
+  kms_key_id                  = var.kms_key_id
+  cluster_ca_cert_identifier  = var.ca_cert_identifier
+
+  instances = {
+    for k, v in local.instances : k => merge(v, {
+      publicly_accessible = !var.disable_rds_public_access
+    })
+  }
+
+  manage_master_user_password = var.manage_master_user_password
+
   vpc_id                 = var.vpc_id
   create_db_subnet_group = true
   subnets                = var.subnets
-  create_monitoring_role = var.create_monitoring_role
-  instances              = var.cluster_instance_override
 
-  manage_master_user_password_rotation                   = false
-  master_user_password_rotation_automatically_after_days = 30
+  create_security_group        = true
+  security_group_name          = coalesce(var.security_group_name, "${var.db_identifier}-rds-sg")
+  security_group_ingress_rules = local.security_group_ingress_rules
+
+  cluster_parameter_group = {
+    name            = var.db_identifier
+    use_name_prefix = false
+    description     = "Cluster parameter group for ${var.db_identifier}"
+    family          = var.rds_family
+    parameters      = var.cluster_parameters
+  }
+
+  backup_retention_period      = var.backup_retention_period
+  preferred_backup_window      = var.backup_window
+  preferred_maintenance_window = var.maintenance_window
+  skip_final_snapshot          = var.skip_final_snapshot
+  final_snapshot_identifier    = var.skip_final_snapshot ? null : "${var.final_snapshot_identifier_prefix}-${var.db_identifier}"
+  deletion_protection          = var.rds_db_delete_protection
+  apply_immediately            = var.apply_immediately
 
   enabled_cloudwatch_logs_exports = var.enabled_cloudwatch_logs_exports
 
-  cluster_performance_insights_enabled = false
+  cluster_performance_insights_enabled          = var.performance_insights_enabled
+  cluster_performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null
+  cluster_monitoring_interval                   = var.monitoring_interval
+  create_monitoring_role                        = var.create_monitoring_role
+  iam_role_name                                 = "${var.db_identifier}RDSMonitoringRole"
 
-  autoscaling_enabled          = false
-  create_security_group        = true
-  security_group_ingress_rules = var.security_group_ingress_rules
-  security_group_egress_rules  = var.security_group_egress_rules
-  cluster_parameter_group      = var.cluster_parameter_group
+  tags = local.tags
+}
 
+resource "aws_vpc_security_group_ingress_rule" "self" {
+  count = var.allow_self_ingress ? 1 : 0
 
-  # Multi-AZ
-  availability_zones = var.vpc_availability_zones
-  allocated_storage  = var.db_storage_size
-  iops               = var.iops
-  storage_type       = var.storage_type
-
-  cluster_ca_cert_identifier = var.ca_cert_identifier
-
-  skip_final_snapshot = var.skip_final_snapshot
-  deletion_protection = var.rds_db_delete_protection
-  apply_immediately   = var.apply_immediately
-  tags                = var.tags
+  security_group_id            = module.aurora.security_group_id
+  referenced_security_group_id = module.aurora.security_group_id
+  description                  = "Access from ${var.db_identifier}-rds-sg"
+  ip_protocol                  = "tcp"
+  from_port                    = var.port
+  to_port                      = var.port
+  tags                         = local.tags
 }
