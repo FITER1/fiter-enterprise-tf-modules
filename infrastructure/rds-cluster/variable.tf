@@ -9,18 +9,18 @@ variable "db_identifier" {
 
 variable "engine" {
   type        = string
-  description = "The database engine to use"
+  description = "The database engine to use: aurora-postgresql or aurora-mysql"
   default     = "aurora-postgresql"
   validation {
-    condition     = var.engine == "aurora-postgresql"
-    error_message = "Only aurora-postgresql is supported"
+    condition     = contains(["aurora-postgresql", "aurora-mysql"], var.engine)
+    error_message = "engine must be aurora-postgresql or aurora-mysql"
   }
 }
 
 variable "engine_version" {
   type        = string
-  description = "Aurora PostgreSQL engine version (e.g. 16.13)"
-  default     = "16.13"
+  description = "Engine version. Null = engine default (aurora-postgresql 16.13, aurora-mysql 8.4.mysql_aurora.8.4.12)"
+  default     = null
 }
 
 variable "allow_major_version_upgrade" {
@@ -31,8 +31,8 @@ variable "allow_major_version_upgrade" {
 
 variable "rds_family" {
   type        = string
-  description = "Cluster parameter group family"
-  default     = "aurora-postgresql16"
+  description = "Cluster parameter group family. Null = engine default (aurora-postgresql16, aurora-mysql8.4)"
+  default     = null
 }
 
 variable "cluster_parameters" {
@@ -47,8 +47,8 @@ variable "cluster_parameters" {
 
 variable "username" {
   type        = string
-  description = "Username for the root account of db"
-  default     = "postgres"
+  description = "Username for the root account of db. Null = engine default (postgres, admin)"
+  default     = null
 }
 
 variable "initial_db_name" {
@@ -65,8 +65,8 @@ variable "manage_master_user_password" {
 
 variable "port" {
   type        = number
-  description = "Port for the database"
-  default     = 5432
+  description = "Port for the database. Null = engine default (5432, 3306)"
+  default     = null
 }
 
 variable "instance_class" {
@@ -84,6 +84,17 @@ variable "reader_instance_class" {
   type        = string
   description = "Instance class of the reader. Defaults to `instance_class`"
   default     = null
+}
+
+variable "backtrack_window" {
+  type        = number
+  description = "Backtrack window in seconds (aurora-mysql only). Null or 0 disables"
+  default     = null
+
+  validation {
+    condition     = var.backtrack_window == null || var.backtrack_window == 0 || var.engine == "aurora-mysql"
+    error_message = "backtrack_window is only supported with engine aurora-mysql"
+  }
 }
 
 variable "storage_type" {
@@ -199,8 +210,8 @@ variable "apply_immediately" {
 
 variable "enabled_cloudwatch_logs_exports" {
   type        = list(string)
-  description = "Log types exported to CloudWatch"
-  default     = ["postgresql"]
+  description = "Log types exported to CloudWatch. Null = engine default (postgresql; audit, error, general, slowquery)"
+  default     = null
 }
 
 variable "performance_insights_enabled" {

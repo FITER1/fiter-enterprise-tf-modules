@@ -1,4 +1,9 @@
-# Aurora PostgreSQL 16 cluster: one writer, optional reader.
+# Aurora cluster: one writer, optional reader. Plan mysql with -var engine=aurora-mysql.
+
+variable "engine" {
+  type    = string
+  default = "aurora-postgresql"
+}
 
 # --- Dependencies ---
 
@@ -16,13 +21,10 @@ module "rds_cluster" {
   source = "../"
 
   db_identifier   = "example-customer-dev-db" # alphanumeric and hyphens only
-  username        = "postgres"
   initial_db_name = "appdb"
 
   # Engine
-  engine         = "aurora-postgresql"
-  engine_version = "16.13"
-  rds_family     = "aurora-postgresql16"
+  engine = var.engine # version, family, port, log exports and username default per engine
 
   # Sizing
   instance_class        = "db.t4g.medium"

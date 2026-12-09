@@ -1,7 +1,7 @@
 /**
- * # AWS RDS Aurora PostgreSQL Cluster Module
+ * # AWS RDS Aurora Cluster Module
  *
- * Provisioned Aurora PostgreSQL cluster on `terraform-aws-modules/rds-aurora/aws`.
+ * Provisioned Aurora (aurora-postgresql or aurora-mysql, engine-derived defaults) cluster on `terraform-aws-modules/rds-aurora/aws`.
  * One writer instance (key `writer`) plus an optional reader (key `reader`) toggled by `reader_enabled`.
  * Aurora Standard storage, managed master password in Secrets Manager, dedicated security group.
  */
@@ -11,14 +11,15 @@ module "aurora" {
   version = "~> 10.0"
 
   name            = var.db_identifier
-  port            = var.port
+  port            = local.port
   engine          = var.engine
-  engine_version  = var.engine_version
-  master_username = var.username
+  engine_version  = local.engine_version
+  master_username = local.username
   database_name   = var.initial_db_name
 
   allow_major_version_upgrade = var.allow_major_version_upgrade
   storage_type                = var.storage_type
+  backtrack_window            = var.backtrack_window
   storage_encrypted           = var.encrypt_db_storage
   kms_key_id                  = var.kms_key_id
   copy_tags_to_snapshot       = var.copy_tags_to_snapshot
@@ -47,7 +48,7 @@ module "aurora" {
     name            = var.db_identifier
     use_name_prefix = false
     description     = "Cluster parameter group for ${var.db_identifier}"
-    family          = var.rds_family
+    family          = local.rds_family
     parameters      = var.cluster_parameters
   }
 
@@ -59,7 +60,7 @@ module "aurora" {
   deletion_protection          = var.rds_db_delete_protection
   apply_immediately            = var.apply_immediately
 
-  enabled_cloudwatch_logs_exports = var.enabled_cloudwatch_logs_exports
+  enabled_cloudwatch_logs_exports = local.logs_exports
 
   create_cloudwatch_log_group            = var.create_cloudwatch_log_group
   cloudwatch_log_group_retention_in_days = var.cloudwatch_log_group_retention_in_days
@@ -84,7 +85,7 @@ resource "aws_vpc_security_group_ingress_rule" "self" {
   referenced_security_group_id = module.aurora.security_group_id
   description                  = "Access from ${var.db_identifier}-rds-sg"
   ip_protocol                  = "tcp"
-  from_port                    = var.port
-  to_port                      = var.port
+  from_port                    = local.port
+  to_port                      = local.port
   tags                         = local.tags
 }

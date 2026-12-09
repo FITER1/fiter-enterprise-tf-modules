@@ -5,6 +5,30 @@ locals {
   }, var.tags)
 
 
+  engine_defaults = {
+    aurora-postgresql = {
+      engine_version = "16.13"
+      rds_family     = "aurora-postgresql16"
+      port           = 5432
+      logs_exports   = ["postgresql"]
+      username       = "postgres"
+    }
+    aurora-mysql = {
+      engine_version = "8.4.mysql_aurora.8.4.12"
+      rds_family     = "aurora-mysql8.4"
+      port           = 3306
+      logs_exports   = ["audit", "error", "general", "slowquery"]
+      username       = "admin"
+    }
+  }
+
+  defaults       = local.engine_defaults[var.engine]
+  engine_version = coalesce(var.engine_version, local.defaults.engine_version)
+  rds_family     = coalesce(var.rds_family, local.defaults.rds_family)
+  port           = coalesce(var.port, local.defaults.port)
+  logs_exports   = coalesce(var.enabled_cloudwatch_logs_exports, local.defaults.logs_exports)
+  username       = coalesce(var.username, local.defaults.username)
+
   instance_common = {
     ca_cert_identifier                    = var.ca_cert_identifier
     auto_minor_version_upgrade            = var.auto_minor_version_upgrade
