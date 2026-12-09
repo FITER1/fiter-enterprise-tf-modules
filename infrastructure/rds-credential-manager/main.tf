@@ -13,8 +13,10 @@ module "credential_manager" {
 
   create         = true
   create_package = var.function_source == "zip"
-  function_name  = "${var.name}-rds-lambda"
-  description    = "Creates Database Users for ${var.name} RDS"
+  # Rebuild only when the package hash changes; the default timestamp trigger replaces null_resource.archive on every plan.
+  trigger_on_package_timestamp = false
+  function_name                = "${var.name}-rds-lambda"
+  description                  = "Creates Database Users for ${var.name} RDS"
 
   architectures = ["x86_64"]
   handler       = lookup(local.lambda_type[var.function_source], "handler", local.defaults.handler)
