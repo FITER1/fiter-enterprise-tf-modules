@@ -2,7 +2,7 @@
  * # RDS Credential Manager
  * This Terraform configuration defines a module for managing AWS Lambda functions that handle RDS credential management. 
  * Function can be created as a zip file or as a Docker image. The Generated Credentials are stored in AWS Secrets manager
- * as `${var.environment}/${var.database_identifier}`
+ * as `${var.environment}/${var.database_identifier}` by default, or `var.secret_path` when set
  *  
  */
 data "aws_caller_identity" "current" {}
@@ -89,7 +89,7 @@ module "pymysql_layer" {
   create_layer           = var.function_source == "zip"
   layer_name             = "${var.name}-pysql-layer"
   description            = "PythonMySQL Dependency needed for Lambda Function"
-  compatible_runtimes    = ["python3.11"]
+  compatible_runtimes    = local.layer_compatible_runtimes[var.engine]
   create_package         = false
   local_existing_package = "${path.module}/layers/${local.lambda_layer[var.engine]}"
 }

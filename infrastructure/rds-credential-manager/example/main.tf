@@ -59,9 +59,15 @@ module "credential_manager" {
   database_admin_db   = "postgres"
   database_identifier = module.rds.db_identifier
 
-  # Lambda source — use "image" for a container image or "zip" for a packaged zip
-  function_source = "image"
-  docker_image    = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/postgres-db-manager:latest" # change to your ECR image URI
+  # Lambda source — "zip" (postgres: python3.12 + bundled psycopg3 layer, mysql: pymysql layer)
+  # or "image" for a container image (set docker_image to your ECR image URI).
+  function_source = "zip"
+  # function_source = "image"
+  # docker_image    = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/postgres-db-manager:latest"
+
+  # Optional: Secrets Manager path prefix for generated credentials (<secret_path>/<user>).
+  # Defaults to "<environment>/<database_identifier>" when omitted.
+  # secret_path = "kubernetes/example-cluster/rds/example-db"
 
   # Service users to create in the database
   db_service_users = [
