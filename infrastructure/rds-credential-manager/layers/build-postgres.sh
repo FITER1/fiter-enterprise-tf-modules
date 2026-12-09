@@ -20,7 +20,8 @@ python3 -m pip install \
   --target "$TMP/python" \
   "psycopg==${PSYCOPG_VERSION}" \
   "psycopg-binary==${PSYCOPG_VERSION}" \
-  "psycopg-pool==${PSYCOPG_VERSION}"
+  "psycopg-pool==${PSYCOPG_VERSION}" \
+  "typing-extensions==4.16.0"
 
 find "$TMP/python" -name '__pycache__' -type d -prune -exec rm -rf {} +
 find "$TMP/python" -name 'RECORD' -path '*.dist-info/*' -delete
