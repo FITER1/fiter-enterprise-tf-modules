@@ -167,7 +167,7 @@ def db_manager(event):
                         cursor.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database_name)))
                         cursor.execute(f"REVOKE ALL ON DATABASE {database_name} FROM PUBLIC")
                         cursor.execute(f"CREATE ROLE {database_name}_readwrite")
-                        cursor.execute(f"GRANT CONNECT ON DATABASE {database_name} TO {database_name}_readwrite")
+                        cursor.execute(f"GRANT CONNECT, TEMPORARY ON DATABASE {database_name} TO {database_name}_readwrite")
                         cursor.execute(f"CREATE ROLE {database_name}_readonly")
                         cursor.execute(f"GRANT CONNECT ON DATABASE {database_name} TO {database_name}_readonly")
 
@@ -195,6 +195,9 @@ def db_manager(event):
                         logger.info(f"Database {database_name} created successfully.")
                     else:
                         logger.info(f"Database {database_name} already exists.")
+                        cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (f"{database_name}_readwrite",))
+                        if cursor.fetchone():
+                            cursor.execute(f"GRANT TEMPORARY ON DATABASE {database_name} TO {database_name}_readwrite")
 
                 cursor.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (USER_NAME,))
                 user_exists = cursor.fetchone()
