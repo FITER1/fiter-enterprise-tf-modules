@@ -11,6 +11,24 @@ from psycopg import sql
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
+def build_secret(username, password, db_owner):
+    return {
+        "username": username,
+        "password": password,
+        "host": os.environ.get("DB_HOST"),
+        "jdbc_url": f"jdbc:postgresql://{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{db_owner}"
+    }
+
+def refresh_secret(client, secret_name, username, db_owner):
+    existing = get_secret(client, secret_name)
+    desired = build_secret(existing.get("username", username), existing["password"], db_owner)
+    if existing == desired:
+        logger.info("Secret exists; host/jdbc_url unchanged.")
+    else:
+        client.put_secret_value(SecretId=secret_name, SecretString=json.dumps(desired))
+        logger.info("Secret exists; refreshed host/jdbc_url.")
+    return existing["password"]
+
 def create_secret(client, secret_name, username, db_owner):
     SECRET_BACKEND = os.environ.get("SECRET_BACKEND", "aws").lower()
 
@@ -32,12 +50,7 @@ def create_secret(client, secret_name, username, db_owner):
 
         logger.info(f"[LOCAL MODE] Using provided password from environment for {username}")
 
-    secret = {
-        "username": username,
-        "password": password,
-        "host": os.environ.get("DB_HOST"),
-        "jdbc_url": f"jdbc:postgresql://{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{db_owner}"
-    }
+    secret = build_secret(username, password, db_owner)
 
     if SECRET_BACKEND == "aws":
         try:
@@ -53,9 +66,7 @@ def create_secret(client, secret_name, username, db_owner):
             logger.info("Secret created in AWS Secrets Manager.")
         except ClientError as error:
             if error.response['Error']['Code'] == 'ResourceExistsException':
-                existing_secret = get_secret(client, secret_name)
-                password = existing_secret["password"]
-                logger.info("Secret already exists. Using existing password.")
+                password = refresh_secret(client, secret_name, username, db_owner)
             else:
                 logger.error(f"Error creating secret: {error}")
                 raise error
@@ -203,6 +214,14 @@ def db_manager(event):
                         logger.info(f"User {USER_NAME} created successfully with Role {database_name}_{ACCESS_TYPE}.")
                 else:
                     logger.info(f"User {USER_NAME} already exists.")
+                    if SECRET_BACKEND == "aws":
+                        try:
+                            refresh_secret(client, SECRET_NAME, USER_NAME, DB_OWNER)
+                        except ClientError as e:
+                            if e.response['Error']['Code'] == 'ResourceNotFoundException':
+                                logger.warning(f"Secret {SECRET_NAME} not found for existing user {USER_NAME}; not resetting DB password.")
+                            else:
+                                raise
             elif ACTION == "update":
                 for database_name in DATABASES:
                     queries = f"GRANT {database_name}_{ACCESS_TYPE} TO {USER_NAME}"
