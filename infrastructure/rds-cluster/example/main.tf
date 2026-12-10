@@ -5,6 +5,11 @@ variable "engine" {
   default = "aurora-postgresql"
 }
 
+variable "enable_scheduler" {
+  type    = bool
+  default = false
+}
+
 # --- Dependencies ---
 
 module "vpc" {
@@ -43,6 +48,24 @@ module "rds_cluster" {
   performance_insights_retention_period = 7
   monitoring_interval                   = 60
   create_monitoring_role                = true
+
+  # Scheduler: stop 19:00 / start 07:00 Mon-Fri; Aurora auto-starts a stopped cluster after 7 days
+  enable_scheduler   = var.enable_scheduler
+  scheduler_timezone = "Europe/London"
+  cron_schedules = [
+    {
+      name                = "stop"
+      schedule_expression = "cron(0 19 ? * MON-FRI *)"
+      action              = "stop"
+      description         = "Stop cluster at 19:00 Mon-Fri"
+    },
+    {
+      name                = "start"
+      schedule_expression = "cron(0 7 ? * MON-FRI *)"
+      action              = "start"
+      description         = "Start cluster at 07:00 Mon-Fri"
+    },
+  ]
 
   skip_final_snapshot      = true # set to false in production to retain a final snapshot on destroy
   rds_db_delete_protection = false

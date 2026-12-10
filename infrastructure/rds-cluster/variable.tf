@@ -297,3 +297,31 @@ variable "tags" {
   description = "Tags to be applied to the resources"
   default     = {}
 }
+
+variable "enable_scheduler" {
+  type        = bool
+  description = "Create the EventBridge Scheduler IAM role and stop/start schedules. Requires at least one entry in `cron_schedules`. The role name is `RDSSchedulerRole<Title(db_identifier)>-role`, so `db_identifier` must be 44 characters or fewer"
+  default     = false
+}
+
+variable "cron_schedules" {
+  type = list(object({
+    name                = string
+    schedule_expression = string
+    action              = string
+    description         = string
+  }))
+  description = "Cluster stop/start schedules. Aurora restarts a stopped cluster automatically after 7 days, and a stop fails while a writer or reader is not in the available state"
+  default     = []
+
+  validation {
+    condition     = alltrue([for s in var.cron_schedules : contains(["start", "stop"], s.action)])
+    error_message = "Action can only be 'start' or 'stop'."
+  }
+}
+
+variable "scheduler_timezone" {
+  type        = string
+  description = "Timezone for the schedules"
+  default     = "Europe/London"
+}
