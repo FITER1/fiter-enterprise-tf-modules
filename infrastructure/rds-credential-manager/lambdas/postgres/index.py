@@ -219,7 +219,7 @@ def db_manager(event):
                             refresh_secret(client, SECRET_NAME, USER_NAME, DB_OWNER)
                         except ClientError as e:
                             if e.response['Error']['Code'] == 'ResourceNotFoundException':
-                                logger.warning(f"Secret {SECRET_NAME} not found for existing user {USER_NAME}; not resetting DB password.")
+                                logger.warning(f"User secret not found for existing user {USER_NAME}; not resetting DB password.")
                             else:
                                 raise
             elif ACTION == "update":
