@@ -4,6 +4,8 @@
  * Provisioned Aurora (aurora-postgresql or aurora-mysql, engine-derived defaults) cluster on `terraform-aws-modules/rds-aurora/aws`.
  * One writer instance (key `writer`) plus an optional reader (key `reader`) toggled by `reader_enabled`.
  * Aurora Standard storage, managed master password in Secrets Manager, dedicated security group.
+ *
+ * The cluster security group has no egress rules. Features needing outbound access (`aws_lambda`, `aws_s3` import/export) require egress rules to be added.
  */
 
 module "aurora" {
@@ -14,8 +16,8 @@ module "aurora" {
   port            = local.port
   engine          = var.engine
   engine_version  = local.engine_version
-  master_username = local.username
-  database_name   = var.initial_db_name
+  master_username = local.is_restore ? null : local.username
+  database_name   = local.is_restore ? null : var.initial_db_name
 
   allow_major_version_upgrade = var.allow_major_version_upgrade
   storage_type                = var.storage_type
@@ -24,6 +26,10 @@ module "aurora" {
   kms_key_id                  = var.kms_key_id
   copy_tags_to_snapshot       = var.copy_tags_to_snapshot
   database_insights_mode      = var.database_insights_mode
+
+  cluster_performance_insights_enabled          = local.insights_advanced ? true : null
+  cluster_performance_insights_retention_period = local.insights_advanced ? 465 : null
+  cluster_performance_insights_kms_key_id       = local.insights_advanced ? var.performance_insights_kms_key_id : null
 
   snapshot_identifier      = var.snapshot_identifier
   restore_to_point_in_time = var.restore_to_point_in_time
@@ -75,6 +81,13 @@ resource "random_id" "final_snapshot" {
   byte_length = 4
   keepers = {
     db_identifier = var.db_identifier
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.monitoring_interval == 0 || var.create_monitoring_role
+      error_message = "monitoring_interval > 0 requires create_monitoring_role = true"
+    }
   }
 }
 

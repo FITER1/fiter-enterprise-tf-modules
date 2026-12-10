@@ -10,6 +10,13 @@ locals {
 data "aws_iam_policy_document" "scheduler" {
   count = local.scheduler_enabled ? 1 : 0
 
+  lifecycle {
+    precondition {
+      condition     = length("RDSSchedulerRole${title(var.db_identifier)}-role") <= 64
+      error_message = "Scheduler role name exceeds 64 characters; db_identifier must be 43 characters or fewer"
+    }
+  }
+
   statement {
     sid       = "StartStopCluster"
     effect    = "Allow"

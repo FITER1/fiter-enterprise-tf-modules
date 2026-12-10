@@ -88,7 +88,7 @@ variable "reader_instance_class" {
 
 variable "backtrack_window" {
   type        = number
-  description = "Backtrack window in seconds (aurora-mysql only). Null or 0 disables"
+  description = "Backtrack window in seconds (0-259200). aurora-mysql only; creation/restore only, cannot be enabled on an existing cluster. Null or 0 disables"
   default     = null
 
   validation {
@@ -246,13 +246,18 @@ variable "performance_insights_kms_key_id" {
 
 variable "database_insights_mode" {
   type        = string
-  description = "Database Insights mode: standard or advanced. null = standard"
+  description = "Database Insights mode: standard or advanced. null = standard. advanced forces cluster and instance Performance Insights on with 465-day retention"
   default     = null
+
+  validation {
+    condition     = var.database_insights_mode == null || contains(["standard", "advanced"], coalesce(var.database_insights_mode, "standard"))
+    error_message = "database_insights_mode must be null, standard or advanced"
+  }
 }
 
 variable "snapshot_identifier" {
   type        = string
-  description = "Cluster snapshot to restore from. Master username and DB name come from the snapshot; engine_version must be >= the snapshot's. Changes after creation are ignored"
+  description = "Cluster snapshot to restore from. Master username and DB name come from the snapshot (username/initial_db_name are not sent on restore); engine_version must be >= the snapshot's. Changes after creation are ignored"
   default     = null
 }
 
@@ -300,7 +305,7 @@ variable "tags" {
 
 variable "enable_scheduler" {
   type        = bool
-  description = "Create the EventBridge Scheduler IAM role and stop/start schedules. Requires at least one entry in `cron_schedules`. The role name is `RDSSchedulerRole<Title(db_identifier)>-role`, so `db_identifier` must be 44 characters or fewer"
+  description = "Create the EventBridge Scheduler IAM role and stop/start schedules. Requires at least one entry in `cron_schedules`. The role name is `RDSSchedulerRole<Title(db_identifier)>-role`, so `db_identifier` must be 43 characters or fewer"
   default     = false
 }
 

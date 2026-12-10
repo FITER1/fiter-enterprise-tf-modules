@@ -1,9 +1,11 @@
-<!-- BEGIN_TF_DOCS -->
+<!-- DO NOT UPDATE: Document auto-generated! -->
 # AWS RDS Aurora Cluster Module
 
 Provisioned Aurora (aurora-postgresql or aurora-mysql, engine-derived defaults) cluster on `terraform-aws-modules/rds-aurora/aws`.
 One writer instance (key `writer`) plus an optional reader (key `reader`) toggled by `reader_enabled`.
 Aurora Standard storage, managed master password in Secrets Manager, dedicated security group.
+
+The cluster security group has no egress rules. Features needing outbound access (`aws_lambda`, `aws_s3` import/export) require egress rules to be added.
 
 ## Requirements
 
@@ -17,7 +19,7 @@ Aurora Standard storage, managed master password in Secrets Manager, dedicated s
 
 | Name | Version |
 |------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 6.61 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.38.0 |
 | <a name="provider_random"></a> [random](#provider\_random) | >= 3.0 |
 
 ## Usage
@@ -130,7 +132,7 @@ module "rds_cluster" {
 | <a name="input_allowed_security_group_ids"></a> [allowed\_security\_group\_ids](#input\_allowed\_security\_group\_ids) | Security group IDs allowed to connect on the cluster port. Order-sensitive: append new IDs | `list(string)` | `[]` | no |
 | <a name="input_apply_immediately"></a> [apply\_immediately](#input\_apply\_immediately) | Apply modifications immediately instead of in the next maintenance window | `bool` | `false` | no |
 | <a name="input_auto_minor_version_upgrade"></a> [auto\_minor\_version\_upgrade](#input\_auto\_minor\_version\_upgrade) | Apply minor engine upgrades automatically on instances | `bool` | `true` | no |
-| <a name="input_backtrack_window"></a> [backtrack\_window](#input\_backtrack\_window) | Backtrack window in seconds (aurora-mysql only). Null or 0 disables | `number` | `null` | no |
+| <a name="input_backtrack_window"></a> [backtrack\_window](#input\_backtrack\_window) | Backtrack window in seconds (0-259200). aurora-mysql only; creation/restore only, cannot be enabled on an existing cluster. Null or 0 disables | `number` | `null` | no |
 | <a name="input_backup_retention_period"></a> [backup\_retention\_period](#input\_backup\_retention\_period) | Number of Days to store Automated backup | `number` | `15` | no |
 | <a name="input_backup_window"></a> [backup\_window](#input\_backup\_window) | Daily time range for automated backups | `string` | `"03:00-06:00"` | no |
 | <a name="input_ca_cert_identifier"></a> [ca\_cert\_identifier](#input\_ca\_cert\_identifier) | CA certificate identifier, applied per instance (cluster-level is Multi-AZ DB cluster only) | `string` | `"rds-ca-rsa2048-g1"` | no |
@@ -140,10 +142,10 @@ module "rds_cluster" {
 | <a name="input_create_cloudwatch_log_group"></a> [create\_cloudwatch\_log\_group](#input\_create\_cloudwatch\_log\_group) | Manage the CloudWatch log groups for exported logs | `bool` | `true` | no |
 | <a name="input_create_monitoring_role"></a> [create\_monitoring\_role](#input\_create\_monitoring\_role) | Create the enhanced monitoring IAM role (only when monitoring\_interval > 0) | `bool` | `false` | no |
 | <a name="input_cron_schedules"></a> [cron\_schedules](#input\_cron\_schedules) | Cluster stop/start schedules. Aurora restarts a stopped cluster automatically after 7 days, and a stop fails while a writer or reader is not in the available state | <pre>list(object({<br/>    name                = string<br/>    schedule_expression = string<br/>    action              = string<br/>    description         = string<br/>  }))</pre> | `[]` | no |
-| <a name="input_database_insights_mode"></a> [database\_insights\_mode](#input\_database\_insights\_mode) | Database Insights mode: standard or advanced. null = standard | `string` | `null` | no |
+| <a name="input_database_insights_mode"></a> [database\_insights\_mode](#input\_database\_insights\_mode) | Database Insights mode: standard or advanced. null = standard. advanced forces cluster and instance Performance Insights on with 465-day retention | `string` | `null` | no |
 | <a name="input_db_identifier"></a> [db\_identifier](#input\_db\_identifier) | Name of Database Identifier | `string` | n/a | yes |
 | <a name="input_disable_rds_public_access"></a> [disable\_rds\_public\_access](#input\_disable\_rds\_public\_access) | Turn Off Public RDS Access | `bool` | `false` | no |
-| <a name="input_enable_scheduler"></a> [enable\_scheduler](#input\_enable\_scheduler) | Create the EventBridge Scheduler IAM role and stop/start schedules. Requires at least one entry in `cron_schedules`. The role name is `RDSSchedulerRole<Title(db_identifier)>-role`, so `db_identifier` must be 44 characters or fewer | `bool` | `false` | no |
+| <a name="input_enable_scheduler"></a> [enable\_scheduler](#input\_enable\_scheduler) | Create the EventBridge Scheduler IAM role and stop/start schedules. Requires at least one entry in `cron_schedules`. The role name is `RDSSchedulerRole<Title(db_identifier)>-role`, so `db_identifier` must be 43 characters or fewer | `bool` | `false` | no |
 | <a name="input_enabled_cloudwatch_logs_exports"></a> [enabled\_cloudwatch\_logs\_exports](#input\_enabled\_cloudwatch\_logs\_exports) | Log types exported to CloudWatch. Null = engine default (postgresql; audit, error, general, slowquery) | `list(string)` | `null` | no |
 | <a name="input_encrypt_db_storage"></a> [encrypt\_db\_storage](#input\_encrypt\_db\_storage) | Enable Storage Encryption | `bool` | `true` | no |
 | <a name="input_engine"></a> [engine](#input\_engine) | The database engine to use: aurora-postgresql or aurora-mysql | `string` | `"aurora-postgresql"` | no |
@@ -167,7 +169,7 @@ module "rds_cluster" {
 | <a name="input_scheduler_timezone"></a> [scheduler\_timezone](#input\_scheduler\_timezone) | Timezone for the schedules | `string` | `"Europe/London"` | no |
 | <a name="input_security_group_name"></a> [security\_group\_name](#input\_security\_group\_name) | Override the security group name. Defaults to `<db_identifier>-rds-sg` | `string` | `null` | no |
 | <a name="input_skip_final_snapshot"></a> [skip\_final\_snapshot](#input\_skip\_final\_snapshot) | Skip the final DB snapshot on destroy | `bool` | `true` | no |
-| <a name="input_snapshot_identifier"></a> [snapshot\_identifier](#input\_snapshot\_identifier) | Cluster snapshot to restore from. Master username and DB name come from the snapshot; engine\_version must be >= the snapshot's. Changes after creation are ignored | `string` | `null` | no |
+| <a name="input_snapshot_identifier"></a> [snapshot\_identifier](#input\_snapshot\_identifier) | Cluster snapshot to restore from. Master username and DB name come from the snapshot (username/initial\_db\_name are not sent on restore); engine\_version must be >= the snapshot's. Changes after creation are ignored | `string` | `null` | no |
 | <a name="input_storage_type"></a> [storage\_type](#input\_storage\_type) | Cluster storage type. "" or "aurora" = Aurora Standard, "aurora-iopt1" = I/O-Optimized | `string` | `""` | no |
 | <a name="input_subnets"></a> [subnets](#input\_subnets) | List of subnets to use for the DB subnet group | `list(string)` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags to be applied to the resources | `map(string)` | `{}` | no |
@@ -185,4 +187,4 @@ module "rds_cluster" {
 | <a name="output_cluster_reader_endpoint"></a> [cluster\_reader\_endpoint](#output\_cluster\_reader\_endpoint) | Reader endpoint of the cluster (resolves to the writer when no reader exists) |
 | <a name="output_security_group_id"></a> [security\_group\_id](#output\_security\_group\_id) | Security group ID of the cluster |
 | <a name="output_writer_instance_identifier"></a> [writer\_instance\_identifier](#output\_writer\_instance\_identifier) | Identifier of the instance keyed `writer` (may be the reader after a failover) |
-<!-- END_TF_DOCS -->
+<!-- End of Document -->

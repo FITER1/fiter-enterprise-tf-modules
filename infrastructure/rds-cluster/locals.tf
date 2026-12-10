@@ -29,12 +29,16 @@ locals {
   logs_exports   = coalesce(var.enabled_cloudwatch_logs_exports, local.defaults.logs_exports)
   username       = coalesce(var.username, local.defaults.username)
 
+  is_restore        = var.snapshot_identifier != null || var.restore_to_point_in_time != null
+  insights_advanced = var.database_insights_mode == "advanced"
+  instance_pi       = var.performance_insights_enabled || local.insights_advanced
+
   instance_common = {
     ca_cert_identifier                    = var.ca_cert_identifier
     auto_minor_version_upgrade            = var.auto_minor_version_upgrade
-    performance_insights_enabled          = var.performance_insights_enabled
-    performance_insights_retention_period = var.performance_insights_enabled ? var.performance_insights_retention_period : null
-    performance_insights_kms_key_id       = var.performance_insights_enabled ? var.performance_insights_kms_key_id : null
+    performance_insights_enabled          = local.instance_pi
+    performance_insights_retention_period = local.insights_advanced ? 465 : (local.instance_pi ? var.performance_insights_retention_period : null)
+    performance_insights_kms_key_id       = local.instance_pi ? var.performance_insights_kms_key_id : null
     monitoring_interval                   = var.monitoring_interval
   }
 
