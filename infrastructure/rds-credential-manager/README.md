@@ -123,8 +123,8 @@ module "credential_manager" {
 
 | Name | Source | Version |
 |------|--------|---------|
-| <a name="module_credential_manager"></a> [credential\_manager](#module\_credential\_manager) | terraform-aws-modules/lambda/aws | ~> 8.0 |
-| <a name="module_pymysql_layer"></a> [pymysql\_layer](#module\_pymysql\_layer) | terraform-aws-modules/lambda/aws | ~> 8.0 |
+| <a name="module_credential_manager"></a> [credential\_manager](#module\_credential\_manager) | terraform-aws-modules/lambda/aws | 8.13.4 |
+| <a name="module_pymysql_layer"></a> [pymysql\_layer](#module\_pymysql\_layer) | terraform-aws-modules/lambda/aws | 8.13.4 |
 
 ## Resources
 

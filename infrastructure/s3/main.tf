@@ -6,7 +6,7 @@ data "aws_partition" "current" {}
 
 module "s3_bucket" {
   source  = "terraform-aws-modules/s3-bucket/aws"
-  version = "~> 5.13"
+  version = "5.18.0"
 
   bucket        = var.bucket_name
   acl           = var.bucket_acl
@@ -47,7 +47,7 @@ resource "aws_iam_policy" "writer" {
 
 module "writer" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-user"
-  version = "~> 6.6"
+  version = "6.12.0"
 
   create               = var.enable_iam_writer
   name                 = local.iam_user_name

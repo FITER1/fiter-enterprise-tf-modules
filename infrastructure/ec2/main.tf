@@ -57,7 +57,7 @@ resource "aws_ssm_parameter" "aws_key_pair" {
 
 module "ec2" {
   source                      = "terraform-aws-modules/ec2-instance/aws"
-  version                     = "~> 6.0"
+  version                     = "6.4.1"
   user_data_base64            = var.user_data_base64
   user_data                   = var.user_data
   user_data_replace_on_change = var.user_data_replace_on_change

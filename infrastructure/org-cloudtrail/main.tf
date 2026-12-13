@@ -192,7 +192,7 @@ locals {
 
 module "kms" {
   source  = "terraform-aws-modules/kms/aws"
-  version = "~> 4.0"
+  version = "4.2.2"
 
   create = local.create_key
 
@@ -212,7 +212,7 @@ locals {
 
 module "s3_bucket" {
   source  = "terraform-aws-modules/s3-bucket/aws"
-  version = "~> 5.13"
+  version = "5.18.0"
 
   create_bucket = var.create
   bucket        = local.bucket_name

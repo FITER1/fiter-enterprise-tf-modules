@@ -53,7 +53,7 @@ module "secrets" {
 
 | Name | Source | Version |
 |------|--------|---------|
-| <a name="module_secrets_manager"></a> [secrets\_manager](#module\_secrets\_manager) | terraform-aws-modules/secrets-manager/aws | ~> 2.0 |
+| <a name="module_secrets_manager"></a> [secrets\_manager](#module\_secrets\_manager) | terraform-aws-modules/secrets-manager/aws | 2.2.0 |
 
 ## Resources
 

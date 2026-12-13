@@ -10,7 +10,7 @@
 
 module "aurora" {
   source  = "terraform-aws-modules/rds-aurora/aws"
-  version = "~> 10.0"
+  version = "10.4.2"
 
   name            = var.db_identifier
   port            = local.port

@@ -9,7 +9,7 @@ data "aws_caller_identity" "current" {}
 
 module "credential_manager" {
   source  = "terraform-aws-modules/lambda/aws"
-  version = "~> 8.0"
+  version = "8.13.4"
 
   create         = true
   create_package = var.function_source == "zip"
@@ -86,7 +86,7 @@ data "aws_iam_policy_document" "credential_manager_lambda" {
 
 module "pymysql_layer" {
   source  = "terraform-aws-modules/lambda/aws"
-  version = "~> 8.0"
+  version = "8.13.4"
 
   create                 = var.function_source == "zip"
   create_layer           = var.function_source == "zip"

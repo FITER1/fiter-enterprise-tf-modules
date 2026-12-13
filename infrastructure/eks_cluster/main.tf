@@ -52,7 +52,7 @@ provider "kubernetes" {
 
 module "eks" {
   source             = "terraform-aws-modules/eks/aws"
-  version            = "~> 21.0"
+  version            = "21.30.2"
   name               = local.cluster_name
   kubernetes_version = var.cluster_version
   subnet_ids         = var.subnets
@@ -213,7 +213,7 @@ module "eks" {
 module "ebs_kms_key" {
   create  = var.enable_ebs_encryption
   source  = "terraform-aws-modules/kms/aws"
-  version = "~> 4.0"
+  version = "4.2.2"
 
   description = "Customer managed key to encrypt EKS managed node group volumes"
 
@@ -287,7 +287,7 @@ resource "aws_iam_policy" "aws_ebs_csi" {
 
 module "aws_ebs_csi_iam_service_account" {
   source                = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
-  version               = "~> 6.0"
+  version               = "6.12.0"
   create                = var.enable_ebs_csi_irsa
   attach_ebs_csi_policy = true
   name                  = "${local.prefix}-aws-ebs-csi"
@@ -303,7 +303,7 @@ module "aws_ebs_csi_iam_service_account" {
 module "karpenter" {
   create  = var.enable_karpenter
   source  = "terraform-aws-modules/eks/aws//modules/karpenter"
-  version = "~> 21.0"
+  version = "21.30.2"
 
   cluster_name                    = module.eks.cluster_name
   create_pod_identity_association = true

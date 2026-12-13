@@ -59,8 +59,8 @@ module "app_assets_with_writer" {
 
 | Name | Source | Version |
 |------|--------|---------|
-| <a name="module_s3_bucket"></a> [s3\_bucket](#module\_s3\_bucket) | terraform-aws-modules/s3-bucket/aws | ~> 5.13 |
-| <a name="module_writer"></a> [writer](#module\_writer) | terraform-aws-modules/iam/aws//modules/iam-user | ~> 6.6 |
+| <a name="module_s3_bucket"></a> [s3\_bucket](#module\_s3\_bucket) | terraform-aws-modules/s3-bucket/aws | 5.18.0 |
+| <a name="module_writer"></a> [writer](#module\_writer) | terraform-aws-modules/iam/aws//modules/iam-user | 6.12.0 |
 
 ## Resources
 

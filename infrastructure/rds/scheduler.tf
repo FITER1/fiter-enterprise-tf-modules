@@ -51,7 +51,7 @@ module "eventbridge_scaler" {
   }
 
   source  = "terraform-aws-modules/eventbridge/aws"
-  version = "~> 4.3.0"
+  version = "4.3.4"
 
   append_schedule_postfix = false
   create_bus              = false

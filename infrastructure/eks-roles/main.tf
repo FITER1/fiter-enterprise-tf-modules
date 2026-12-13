@@ -20,7 +20,7 @@ resource "aws_iam_policy" "eks_apps_service_account_policy" {
 
 module "eks_iam_role" {
   source               = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
-  version              = "~> 6.0"
+  version              = "6.12.0"
   for_each             = local.enabled_service_accounts
   create               = true
   name                 = each.value.role_name

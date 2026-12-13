@@ -76,7 +76,7 @@ resource "aws_vpc_security_group_egress_rule" "egress" {
 
 module "db" {
   source                      = "terraform-aws-modules/rds/aws"
-  version                     = "~> 7.0"
+  version                     = "7.2.2"
   identifier                  = var.db_identifier
   engine                      = var.engine
   engine_version              = var.engine_version
