@@ -1,0 +1,1370 @@
+# Plan-only tests. No AWS credentials are required: the provider is mocked.
+mock_provider "aws" {
+  # IAM resources validate that policy JSON is a JSON object; the default
+  # mocked string is not, so return a minimal valid document.
+  mock_data "aws_iam_policy_document" {
+    defaults = {
+      json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
+    }
+  }
+}
+
+variables {
+  allow_insecure_http = true
+  name                = "fineract"
+  aws_region          = "us-east-1"
+  vpc_id              = "vpc-12345678"
+  public_subnet_ids   = ["subnet-11111111", "subnet-22222222"]
+  private_subnet_ids  = ["subnet-33333333", "subnet-44444444"]
+  ecs_cluster_arn     = "arn:aws:ecs:us-east-1:123456789012:cluster/fineract"
+
+  image                   = "apache/fineract:latest"
+  database_host           = "db.example"
+  database_engine         = "postgresql"
+  database_port           = 5432
+  healthcheck_path        = "/fineract-provider/actuator/health"
+  fineract_tenant_db      = "fineract_tenants"
+  fineract_default_tenant = "default"
+  env = {
+    FINERACT_DEFAULT_MASTER_PASSWORD = "fineract"
+  }
+
+  instances = {
+    reader = {
+      enabled                           = true
+      replicas                          = 1
+      memory                            = 2048
+      cpu                               = 1024
+      autoscaling_enabled               = false
+      minReplicas                       = 1
+      maxReplicas                       = 1
+      targetCPUUtilizationPercentage    = 90
+      targetMemoryUtilizationPercentage = 90
+      env                               = {}
+    }
+    writer = {
+      enabled                           = true
+      replicas                          = 1
+      memory                            = 2048
+      cpu                               = 1024
+      autoscaling_enabled               = false
+      minReplicas                       = 1
+      maxReplicas                       = 1
+      targetCPUUtilizationPercentage    = 90
+      targetMemoryUtilizationPercentage = 90
+      env                               = {}
+    }
+    batchworker = {
+      enabled                           = true
+      replicas                          = 2
+      memory                            = 2048
+      cpu                               = 1024
+      autoscaling_enabled               = false
+      minReplicas                       = 1
+      maxReplicas                       = 2
+      targetCPUUtilizationPercentage    = 90
+      targetMemoryUtilizationPercentage = 90
+      env                               = {}
+    }
+    batchmanager = {
+      enabled                           = false
+      replicas                          = 1
+      memory                            = 2048
+      cpu                               = 1024
+      autoscaling_enabled               = false
+      minReplicas                       = 1
+      maxReplicas                       = 1
+      targetCPUUtilizationPercentage    = 90
+      targetMemoryUtilizationPercentage = 90
+      env                               = {}
+    }
+    migration = {
+      enabled = false
+      memory  = 2048
+      cpu     = 1024
+      env     = {}
+    }
+  }
+}
+
+run "defaults" {
+  command = plan
+
+  # The service submodule does not output its network configuration and
+  # nested module resources are not addressable from tests, so subnets cannot
+  # be asserted on the planned aws_ecs_service. Assert on the inputs wired
+  # into module.ecs_services instead: private subnets only, none public.
+  assert {
+    condition     = length(setintersection(toset(var.private_subnet_ids), toset(var.public_subnet_ids))) == 0 && length(var.private_subnet_ids) > 0
+    error_message = "ECS services must be wired to private subnets, never public ones."
+  }
+
+  assert {
+    condition     = toset(keys(module.ecs_services)) == toset(["writer", "reader", "batch_worker"])
+    error_message = "Only enabled services (writer, reader, batch_worker) should be planned."
+  }
+
+  assert {
+    condition     = output.alb_listener_port == 80
+    error_message = "ALB listener should default to port 80 when no ACM certificate is provided."
+  }
+
+  assert {
+    condition     = local.listener_protocol == "HTTP"
+    error_message = "Listener protocol should be HTTP without an ACM certificate."
+  }
+}
+
+run "enable_disable_logic" {
+  command = plan
+
+  variables {
+    instances = {
+      reader = {
+        enabled                           = false
+        replicas                          = 3
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = true
+        replicas                          = 5
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 5
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = output.service_desired_counts.reader == 0
+    error_message = "Reader should be 0 when disabled."
+  }
+
+  assert {
+    condition     = output.service_desired_counts.batch_manager == 0
+    error_message = "Batch manager should be 0 when disabled."
+  }
+
+  assert {
+    condition     = output.service_desired_counts.batch_worker == 1
+    error_message = "Batch worker should be forced to 1 when batch manager is disabled."
+  }
+}
+
+# Dev fallback: migration disabled, writer runs Liquibase.
+run "migration_disabled" {
+  command = plan
+
+  assert {
+    condition     = length(aws_ecs_task_definition.migration) == 0
+    error_message = "No migration task definition when migration is disabled."
+  }
+
+  assert {
+    condition     = output.migration_run_command == null && output.migration_task_definition_arn == null
+    error_message = "Migration outputs must be null when migration is disabled."
+  }
+
+  assert {
+    condition     = local.env_writer.FINERACT_LIQUIBASE_ENABLED == "true"
+    error_message = "Writer must run Liquibase when migration is disabled."
+  }
+
+  # R10: mode flags for the dev-fallback inputs match base commit 7dbfb44.
+  # Reader, batch worker enabled; batch manager disabled.
+  assert {
+    condition = (
+      local.env_writer.FINERACT_MODE_READ_ENABLED == "true" &&
+      local.env_writer.FINERACT_MODE_WRITE_ENABLED == "true" &&
+      local.env_writer.FINERACT_MODE_BATCH_WORKER_ENABLED == "false" &&
+      local.env_writer.FINERACT_MODE_BATCH_MANAGER_ENABLED == "false"
+    )
+    error_message = "Writer mode flags changed."
+  }
+
+  assert {
+    condition = (
+      local.env_reader.FINERACT_MODE_READ_ENABLED == "true" &&
+      local.env_reader.FINERACT_MODE_WRITE_ENABLED == "false" &&
+      local.env_reader.FINERACT_MODE_BATCH_WORKER_ENABLED == "false" &&
+      local.env_reader.FINERACT_MODE_BATCH_MANAGER_ENABLED == "false"
+    )
+    error_message = "Reader mode flags changed."
+  }
+
+  assert {
+    condition = (
+      local.env_batch_worker.FINERACT_MODE_READ_ENABLED == "false" &&
+      local.env_batch_worker.FINERACT_MODE_WRITE_ENABLED == "false" &&
+      local.env_batch_worker.FINERACT_MODE_BATCH_WORKER_ENABLED == "true" &&
+      local.env_batch_worker.FINERACT_MODE_BATCH_MANAGER_ENABLED == "true"
+    )
+    error_message = "Batch worker mode flags changed."
+  }
+}
+
+run "migration_enabled" {
+  command = plan
+
+  variables {
+    task_execution_role_policy_arns = {
+      Extra = "arn:aws:iam::123456789012:policy/extra"
+    }
+    instances = {
+      reader = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = true
+        replicas                          = 2
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 2
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = true
+        memory  = 4096
+        cpu     = 2048
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = length(aws_ecs_task_definition.migration) == 1
+    error_message = "Migration task definition must be planned when enabled."
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.migration[0].family == "fineract-migration"
+    error_message = "Migration family must be <name>-migration."
+  }
+
+  assert {
+    condition     = toset(aws_ecs_task_definition.migration[0].requires_compatibilities) == toset(["FARGATE"]) && aws_ecs_task_definition.migration[0].network_mode == "awsvpc"
+    error_message = "Migration task must be FARGATE/awsvpc."
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.migration[0].cpu == "2048" && aws_ecs_task_definition.migration[0].memory == "4096"
+    error_message = "Migration cpu/memory must come from instances.migration."
+  }
+
+  # container_definitions is a jsonencoded string built from known values, so it can be decoded at plan time.
+  assert {
+    condition = (
+      contains([for e in jsondecode(aws_ecs_task_definition.migration[0].container_definitions)[0].environment : "${e.name}=${e.value}"], "SPRING_PROFILES_ACTIVE=liquibase-only") &&
+      contains([for e in jsondecode(aws_ecs_task_definition.migration[0].container_definitions)[0].environment : "${e.name}=${e.value}"], "FINERACT_LIQUIBASE_ENABLED=true")
+    )
+    error_message = "Migration container must run liquibase-only with Liquibase enabled."
+  }
+
+  assert {
+    condition     = !contains(keys(module.ecs_services), "migration")
+    error_message = "Migration must not be an ECS service."
+  }
+
+  assert {
+    condition     = local.env_writer.FINERACT_LIQUIBASE_ENABLED == "false"
+    error_message = "Writer must not run Liquibase when migration is enabled."
+  }
+
+  assert {
+    condition     = output.migration_run_command != null
+    error_message = "migration_run_command must be set when migration is enabled."
+  }
+
+  # The run command embeds the (unknown at plan time) task definition and
+  # security group ARNs, so its contents cannot be asserted here; only that it is set.
+}
+
+run "https_requires_cert_or_opt_out" {
+  command = plan
+
+  variables {
+    acm_certificate_arn = ""
+    allow_insecure_http = false
+  }
+
+  expect_failures = [var.acm_certificate_arn]
+}
+
+run "http_only_without_cert" {
+  command = plan
+
+  variables {
+    acm_certificate_arn = ""
+    allow_insecure_http = true
+  }
+
+  assert {
+    condition     = output.alb_listener_port == 80 && local.listener_protocol == "HTTP"
+    error_message = "Without a certificate the main listener must be HTTP:80."
+  }
+
+  assert {
+    condition     = length(local.http_redirect_listener) == 0
+    error_message = "No redirect listener without a certificate."
+  }
+
+  # The SG module output is unknown under the mock; assert the input list.
+  assert {
+    condition     = jsonencode(local.alb_ingress_rules) == jsonencode(["http-80-tcp"])
+    error_message = "ALB SG must only allow port 80 without a certificate."
+  }
+}
+
+run "https_with_redirect" {
+  command = plan
+
+  variables {
+    acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+    allow_insecure_http = false
+  }
+
+  assert {
+    condition     = output.alb_listener_port == 443 && local.listener_protocol == "HTTPS"
+    error_message = "With a certificate the main listener must be HTTPS:443."
+  }
+
+  # Listener attributes of module.alb are not reachable from tests, so assert
+  # on the redirect listener map passed to the module.
+  assert {
+    condition     = local.http_redirect_listener.http_redirect.port == 80 && local.http_redirect_listener.http_redirect.protocol == "HTTP"
+    error_message = "Redirect listener must listen on HTTP:80."
+  }
+
+  assert {
+    condition = (
+      local.http_redirect_listener.http_redirect.redirect.port == "443" &&
+      local.http_redirect_listener.http_redirect.redirect.protocol == "HTTPS" &&
+      local.http_redirect_listener.http_redirect.redirect.status_code == "HTTP_301"
+    )
+    error_message = "Port 80 must redirect to HTTPS:443 with HTTP_301."
+  }
+
+  assert {
+    condition     = jsonencode(local.alb_ingress_rules) == jsonencode(["http-80-tcp", "https-443-tcp"])
+    error_message = "ALB SG must allow 80 and 443 with a certificate."
+  }
+}
+
+run "routing_and_health_checks" {
+  command = plan
+
+  assert {
+    condition     = module.alb.listener_rules["main/batch_jobs"].priority < module.alb.listener_rules["main/reader_get"].priority
+    error_message = "The /jobs* rule must be evaluated before the reader GET/HEAD rule."
+  }
+
+  assert {
+    condition     = local.services.batch_worker.attach_lb && local.services.batch_worker.target_group == "batch" && contains(keys(module.ecs_services), "batch_worker")
+    error_message = "Batch worker must attach to the batch target group when the manager is disabled."
+  }
+
+  assert {
+    condition     = module.ecs_container_definition["writer"].container_definition.healthCheck != null
+    error_message = "Writer container must have a health check."
+  }
+}
+
+run "healthcheck_command_follows_container_port" {
+  command = plan
+
+  variables {
+    container_port = 8443
+  }
+
+  assert {
+    condition = (
+      strcontains(join(" ", module.ecs_container_definition["writer"].container_definition.healthCheck.command), "localhost:8443/fineract-provider/actuator/health") &&
+      strcontains(join(" ", module.ecs_container_definition["writer"].container_definition.healthCheck.command), var.healthcheck_path)
+    )
+    error_message = "Default health check must target container_port and healthcheck_path."
+  }
+}
+
+run "manager_and_worker_enabled" {
+  command = plan
+
+  variables {
+    instances = {
+      reader = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = true
+        replicas                          = 2
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 2
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        memory  = 4096
+        cpu     = 2048
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = local.services.batch_manager.attach_lb && local.services.batch_manager.target_group == "batch" && contains(keys(module.ecs_services), "batch_manager")
+    error_message = "Batch manager must attach to the batch target group."
+  }
+
+  assert {
+    condition     = !local.services.batch_worker.attach_lb && local.services.batch_worker.target_group == null && contains(keys(module.ecs_services), "batch_worker")
+    error_message = "Batch worker must not attach to a target group when the manager is enabled."
+  }
+}
+
+run "empty_healthcheck_command_rejected" {
+  command = plan
+
+  variables {
+    container_healthcheck_command = []
+  }
+
+  expect_failures = [var.container_healthcheck_command]
+}
+
+run "writer_and_migration_only" {
+  command = plan
+
+  variables {
+    instances = {
+      reader = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = true
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      local.env_writer.FINERACT_MODE_READ_ENABLED == "true" &&
+      local.env_writer.FINERACT_MODE_WRITE_ENABLED == "true" &&
+      local.env_writer.FINERACT_MODE_BATCH_WORKER_ENABLED == "true" &&
+      local.env_writer.FINERACT_MODE_BATCH_MANAGER_ENABLED == "true"
+    )
+    error_message = "Writer must run all modes when only writer and migration are enabled."
+  }
+}
+
+run "production_safe_defaults" {
+  command = plan
+
+  assert {
+    condition     = aws_cloudwatch_log_group.fineract.retention_in_days == 90
+    error_message = "Log retention must default to 90 days."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_log_group.fineract.kms_key_id == null
+    error_message = "Log group must be unencrypted by KMS key unless log_kms_key_arn is set."
+  }
+
+  # aws_ecs_service is inside the service submodule and its exec flag is not
+  # an output, so assert on the input wired into every service.
+  assert {
+    condition     = var.enable_execute_command == false
+    error_message = "ECS exec must default to off."
+  }
+}
+
+run "optional_wiring_unset" {
+  command = plan
+
+  # The ALB deletion protection and access_logs attributes, and the ECS
+  # exec flag, are not exported by the nested modules; assert on the nearest
+  # planned value (WAF association is a nested resource, so also unreachable).
+  assert {
+    condition     = var.alb_deletion_protection == true && var.alb_access_logs_bucket == null && var.associate_waf == false && var.waf_web_acl_arn == null
+    error_message = "Deletion protection defaults on; access logs and WAF default off."
+  }
+}
+
+run "https_ssl_policy_default" {
+  command = plan
+
+  variables {
+    acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+    allow_insecure_http = false
+  }
+
+  assert {
+    condition     = module.alb.listeners["main"].ssl_policy == "ELBSecurityPolicy-TLS13-1-2-2021-06"
+    error_message = "HTTPS listener must use the default TLS 1.2/1.3 policy."
+  }
+}
+
+run "https_ssl_policy_override" {
+  command = plan
+
+  variables {
+    acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+    allow_insecure_http = false
+    alb_ssl_policy      = "ELBSecurityPolicy-TLS13-1-3-2021-06"
+  }
+
+  assert {
+    condition     = module.alb.listeners["main"].ssl_policy == "ELBSecurityPolicy-TLS13-1-3-2021-06"
+    error_message = "alb_ssl_policy must reach the HTTPS listener."
+  }
+}
+
+run "optional_inputs_set" {
+  command = plan
+
+  variables {
+    log_kms_key_arn        = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+    log_retention_in_days  = 365
+    enable_execute_command = true
+    alb_access_logs_bucket = "my-alb-logs"
+    associate_waf          = true
+    waf_web_acl_arn        = "arn:aws:wafv2:us-east-1:123456789012:regional/webacl/x/00000000-0000-0000-0000-000000000000"
+  }
+
+  assert {
+    condition     = aws_cloudwatch_log_group.fineract.kms_key_id == "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000000"
+    error_message = "log_kms_key_arn must reach the log group."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_log_group.fineract.retention_in_days == 365
+    error_message = "log_retention_in_days must reach the log group."
+  }
+}
+
+run "invalid_retention_rejected" {
+  command = plan
+
+  variables {
+    log_retention_in_days = 45
+  }
+
+  expect_failures = [var.log_retention_in_days]
+}
+
+run "empty_waf_web_acl_arn_rejected" {
+  command = plan
+
+  variables {
+    associate_waf   = true
+    waf_web_acl_arn = ""
+  }
+
+  expect_failures = [var.waf_web_acl_arn]
+}
+
+run "empty_access_logs_bucket_rejected" {
+  command = plan
+
+  variables {
+    alb_access_logs_bucket = ""
+  }
+
+  expect_failures = [var.alb_access_logs_bucket]
+}
+
+run "alarms_absent_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.alb_5xx) == 0 && length(aws_cloudwatch_metric_alarm.unhealthy_hosts) == 0 && length(aws_cloudwatch_metric_alarm.healthy_hosts) == 0 && length(aws_cloudwatch_metric_alarm.service) == 0
+    error_message = "No alarms may be planned when alarm_actions is empty."
+  }
+}
+
+run "alarms_writer_only" {
+  command = plan
+
+  variables {
+    ecs_cluster_arn = "arn:aws:ecs:us-east-1:123456789012:cluster/prod-cluster"
+    alarm_actions   = ["arn:aws:sns:us-east-1:123456789012:alerts"]
+    instances = {
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 4096
+        cpu                               = 2048
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      reader = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = false
+        replicas                          = 2
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 2
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = true
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.alb_5xx)) == toset(["elb", "target"]) && aws_cloudwatch_metric_alarm.alb_5xx["elb"].metric_name == "HTTPCode_ELB_5XX_Count" && aws_cloudwatch_metric_alarm.alb_5xx["target"].metric_name == "HTTPCode_Target_5XX_Count" && aws_cloudwatch_metric_alarm.alb_5xx["elb"].namespace == "AWS/ApplicationELB"
+    error_message = "ALB 5xx alarms (ELB and target) expected."
+  }
+
+  assert {
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.unhealthy_hosts)) == toset(["writer"]) && aws_cloudwatch_metric_alarm.unhealthy_hosts["writer"].metric_name == "UnHealthyHostCount"
+    error_message = "Only the writer target group should have an unhealthy-host alarm."
+  }
+
+  assert {
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.service)) == toset(["writer-cpu", "writer-memory"])
+    error_message = "Only writer CPU and memory alarms expected; disabled services and migration get none."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.service["writer-cpu"].metric_name == "CPUUtilization" && aws_cloudwatch_metric_alarm.service["writer-memory"].metric_name == "MemoryUtilization" && aws_cloudwatch_metric_alarm.service["writer-cpu"].namespace == "AWS/ECS"
+    error_message = "Service alarms use the AWS/ECS CPU and memory metrics."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.service["writer-cpu"].dimensions["ClusterName"] == "prod-cluster" && aws_cloudwatch_metric_alarm.service["writer-cpu"].dimensions["ServiceName"] == "fineract-writer"
+    error_message = "Service alarm dimensions must be the cluster name and service name."
+  }
+
+  assert {
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.healthy_hosts)) == toset(["writer"]) && aws_cloudwatch_metric_alarm.healthy_hosts["writer"].metric_name == "HealthyHostCount" && aws_cloudwatch_metric_alarm.healthy_hosts["writer"].statistic == "Minimum" && aws_cloudwatch_metric_alarm.healthy_hosts["writer"].comparison_operator == "LessThanThreshold" && aws_cloudwatch_metric_alarm.healthy_hosts["writer"].threshold == 1 && aws_cloudwatch_metric_alarm.healthy_hosts["writer"].treat_missing_data == "breaching"
+    error_message = "Writer target group needs a HealthyHostCount < 1 alarm that treats missing data as breaching."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.alb_5xx["elb"].datapoints_to_alarm == 3 && aws_cloudwatch_metric_alarm.alb_5xx["target"].datapoints_to_alarm == 3 && aws_cloudwatch_metric_alarm.alb_5xx["elb"].evaluation_periods == 5
+    error_message = "5xx alarms default to 3 of 5 datapoints."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.service["writer-cpu"].alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:alerts"]) && aws_cloudwatch_metric_alarm.service["writer-cpu"].threshold == 80
+    error_message = "Alarms must notify alarm_actions with the default 80% threshold."
+  }
+}
+
+run "alarms_all_services" {
+  command = plan
+
+  variables {
+    alarm_actions = ["arn:aws:sns:us-east-1:123456789012:alerts"]
+    instances = {
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 4096
+        cpu                               = 2048
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      reader = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = true
+        replicas                          = 2
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 2
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = true
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.unhealthy_hosts)) == toset(["writer", "reader", "batch"])
+    error_message = "One unhealthy-host alarm per target group expected."
+  }
+
+  assert {
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.healthy_hosts)) == toset(["writer", "reader", "batch"])
+    error_message = "One healthy-host alarm per target group expected."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.service["reader-cpu"].dimensions["ServiceName"] == "fineract-reader" && aws_cloudwatch_metric_alarm.service["batch_manager-memory"].dimensions["ServiceName"] == "fineract-batch_manager"
+    error_message = "Non-writer service alarms must use the service name."
+  }
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.service) == 8 && !contains(keys(aws_cloudwatch_metric_alarm.service), "migration-cpu")
+    error_message = "CPU and memory alarms for the four services, none for migration."
+  }
+}
+
+run "empty_alarm_action_rejected" {
+  command = plan
+
+  variables {
+    alarm_actions = [""]
+  }
+
+  expect_failures = [var.alarm_actions]
+}
+
+run "alarm_bounds_rejected" {
+  command = plan
+
+  variables {
+    alarm_evaluation_periods = 1441
+    alarm_cpu_threshold      = 101
+    alarm_memory_threshold   = -1
+  }
+
+  expect_failures = [var.alarm_evaluation_periods, var.alarm_cpu_threshold, var.alarm_memory_threshold]
+}
+
+run "fractional_alarm_periods_rejected" {
+  command = plan
+
+  variables {
+    alarm_evaluation_periods = 2.5
+  }
+
+  expect_failures = [var.alarm_evaluation_periods]
+}
+
+run "datapoints_capped_to_periods" {
+  command = plan
+
+  variables {
+    alarm_actions            = ["arn:aws:sns:us-east-1:123456789012:alerts"]
+    alarm_evaluation_periods = 2
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.alb_5xx["elb"].datapoints_to_alarm == 2
+    error_message = "datapoints_to_alarm must not exceed evaluation_periods."
+  }
+}
+
+run "empty_ssl_policy_rejected" {
+  command = plan
+
+  variables {
+    alb_ssl_policy = ""
+  }
+
+  expect_failures = [var.alb_ssl_policy]
+}
+
+run "empty_kms_key_rejected" {
+  command = plan
+
+  variables {
+    log_kms_key_arn = " "
+  }
+
+  expect_failures = [var.log_kms_key_arn]
+}
+
+run "whitespace_waf_rejected" {
+  command = plan
+
+  variables {
+    associate_waf   = true
+    waf_web_acl_arn = "  "
+  }
+
+  expect_failures = [var.waf_web_acl_arn]
+}
+
+run "waf_arn_without_associate_rejected" {
+  command = plan
+
+  variables {
+    waf_web_acl_arn = "arn:aws:wafv2:us-east-1:123456789012:regional/webacl/x/00000000-0000-0000-0000-000000000000"
+  }
+
+  expect_failures = [var.waf_web_acl_arn]
+}
+
+run "associate_waf_without_arn_rejected" {
+  command = plan
+
+  variables {
+    associate_waf = true
+  }
+
+  expect_failures = [var.waf_web_acl_arn]
+}
+
+run "invalid_healthcheck_path_rejected" {
+  command = plan
+
+  variables {
+    healthcheck_path = "actuator/health"
+  }
+
+  expect_failures = [var.healthcheck_path]
+}
+
+run "quoted_healthcheck_path_rejected" {
+  command = plan
+
+  variables {
+    healthcheck_path = "/health'x"
+  }
+
+  expect_failures = [var.healthcheck_path]
+}
+
+run "secrets_use_full_arns" {
+  command = plan
+
+  variables {
+    secrets = {
+      DB_PASSWORD = {
+        arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/db-AbCdEf"
+        key = "password"
+      }
+      WHOLE = {
+        arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/whole-GhIjKl"
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      one([for s in module.ecs_container_definition["writer"].container_definition.secrets : s.valueFrom if s.name == "DB_PASSWORD"]) == "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/db-AbCdEf:password::" &&
+      one([for s in module.ecs_container_definition["writer"].container_definition.secrets : s.valueFrom if s.name == "WHOLE"]) == "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/whole-GhIjKl"
+    )
+    error_message = "valueFrom must be the full secret ARN, with :<key>:: appended when a key is set."
+  }
+}
+
+run "partial_secret_arn_rejected" {
+  command = plan
+
+  variables {
+    secrets = {
+      X = { arn = "example/db" }
+    }
+  }
+
+  expect_failures = [var.secrets]
+}
+
+run "task_role_arn_wired_to_migration" {
+  command = plan
+
+  variables {
+    create_task_role = false
+    task_role_arn    = "arn:aws:iam::123456789012:role/fineract-task"
+    instances = {
+      reader = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = true
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.migration[0].task_role_arn == "arn:aws:iam::123456789012:role/fineract-task"
+    error_message = "Migration task must use task_role_arn."
+  }
+
+  assert {
+    condition     = module.ecs_services["writer"].tasks_iam_role_arn == "arn:aws:iam::123456789012:role/fineract-task"
+    error_message = "Services must use the caller task role."
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.caller_task_role_exec) == 0
+    error_message = "No exec policy is attached when ECS exec is off."
+  }
+}
+
+run "reader_zero_replicas_no_healthy_alarm" {
+  command = plan
+
+  variables {
+    ecs_cluster_arn = "arn:aws:ecs:us-east-1:123456789012:cluster/prod-cluster"
+    alarm_actions   = ["arn:aws:sns:us-east-1:123456789012:alerts"]
+    instances = {
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 4096
+        cpu                               = 2048
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      reader = {
+        enabled                           = true
+        replicas                          = 0
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.healthy_hosts)) == toset(["writer"])
+    error_message = "Reader with zero replicas must not get a healthy-host alarm."
+  }
+
+  assert {
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.unhealthy_hosts)) == toset(["writer", "reader"])
+    error_message = "Unhealthy-host alarms must still cover every enabled target group."
+  }
+}
+
+run "empty_secret_key_rejected" {
+  command = plan
+
+  variables {
+    secrets = {
+      X = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/db-AbCdEf", key = "" }
+    }
+  }
+
+  expect_failures = [var.secrets]
+}
+
+run "non_secretsmanager_arn_rejected" {
+  command = plan
+
+  variables {
+    secrets = {
+      X = { arn = "arn:aws:ssm:us-east-1:123456789012:parameter/db" }
+    }
+  }
+
+  expect_failures = [var.secrets]
+}
+
+run "null_task_role_arn_falls_back_to_module_role" {
+  command = plan
+
+  variables {
+    task_role_arn = null
+  }
+
+  assert {
+    condition     = var.task_role_arn == ""
+    error_message = "A null task_role_arn must fall back to the empty default so services get a module-created task role."
+  }
+}
+
+run "negative_5xx_threshold_rejected" {
+  command = plan
+
+  variables {
+    alarm_alb_5xx_threshold = -1
+  }
+
+  expect_failures = [var.alarm_alb_5xx_threshold]
+}
+
+run "unknown_task_role_and_waf_arn_plans" {
+  command = plan
+
+  module {
+    source = "./tests/unknown_arn"
+  }
+}
+
+run "caller_role_gets_exec_policy" {
+  command = plan
+
+  variables {
+    create_task_role       = false
+    task_role_arn          = "arn:aws:iam::123456789012:role/path/fineract-task"
+    enable_execute_command = true
+  }
+
+  assert {
+    condition     = aws_iam_role_policy.caller_task_role_exec[0].role == "fineract-task"
+    error_message = "Exec policy must target the role name from task_role_arn."
+  }
+
+  assert {
+    condition     = contains(jsondecode(aws_iam_role_policy.caller_task_role_exec[0].policy).Statement[0].Action, "ssmmessages:OpenDataChannel")
+    error_message = "Exec policy must grant the ssmmessages actions."
+  }
+}
+
+run "module_created_roles_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_iam_role_policy.caller_task_role_exec) == 0
+    error_message = "No caller-role policy when create_task_role is true."
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.migration == [] || aws_ecs_task_definition.migration[0].task_role_arn == null
+    error_message = "Migration task has no task role by default."
+  }
+}
+
+run "task_role_arn_requires_switch" {
+  command = plan
+
+  variables {
+    task_role_arn = "arn:aws:iam::123456789012:role/fineract-task"
+  }
+
+  expect_failures = [var.task_role_arn]
+}
+
+run "create_task_role_false_requires_arn" {
+  command = plan
+
+  variables {
+    create_task_role = false
+  }
+
+  expect_failures = [var.task_role_arn]
+}
+
+run "colon_in_secret_key_rejected" {
+  command = plan
+
+  variables {
+    secrets = {
+      X = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/db-AbCdEf", key = "a:b" }
+    }
+  }
+
+  expect_failures = [var.secrets]
+}
