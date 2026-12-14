@@ -461,3 +461,32 @@ variable "fineract_default_tenant_db" {
     error_message = "fineract_default_tenant_db must be a non-empty database name."
   }
 }
+
+variable "admin_password_secret_arn" {
+  description = "Secrets Manager secret ARN (plain string) holding the desired password for the Fineract `mifos` admin user. When set, a non-essential sidecar on the writer task sets that password via the Fineract API (new value, then the default `password`, then admin_password_previous_secret_arn); null disables the sidecar. The value must satisfy Fineract's password policy. The module grants the task execution role secretsmanager:GetSecretValue on it (add kms:Decrypt through task_execution_role_policy_arns for a customer-managed key)."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.admin_password_secret_arn == null || can(regex("^arn:aws[a-z-]*:secretsmanager:", var.admin_password_secret_arn))
+    error_message = "admin_password_secret_arn must be null or a full Secrets Manager secret ARN (arn:aws:secretsmanager:...)."
+  }
+}
+
+variable "admin_password_previous_secret_arn" {
+  description = "Optional Secrets Manager secret ARN (plain string) holding the previous `mifos` password, tried after the default when the current password does not log in. Must exist with a value; it is injected through the task definition, so a missing secret or version fails the writer task launch. Ignored unless admin_password_secret_arn is set."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.admin_password_previous_secret_arn == null || can(regex("^arn:aws[a-z-]*:secretsmanager:", var.admin_password_previous_secret_arn))
+    error_message = "admin_password_previous_secret_arn must be null or a full Secrets Manager secret ARN (arn:aws:secretsmanager:...)."
+  }
+}
+
+variable "admin_password_sidecar_image" {
+  description = "Image for the admin password sidecar; needs a POSIX shell, curl and jq."
+  type        = string
+  default     = "badouralix/curl-jq:alpine@sha256:d51127c25948d1e3008903970d7aab91444c930f831ada62896415c3ba4f25dd"
+  nullable    = false
+}

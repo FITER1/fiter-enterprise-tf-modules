@@ -324,11 +324,18 @@ module "ecs_services" {
     }
   } : {}
 
-  container_definitions = {
-    "${each.key}" = merge(module.ecs_container_definition[each.key].container_definition, {
-      create_cloudwatch_log_group = false # the service submodule would otherwise create /aws/ecs/<name>/fineract
-    })
-  }
+  container_definitions = merge(
+    {
+      "${each.key}" = merge(module.ecs_container_definition[each.key].container_definition, {
+        create_cloudwatch_log_group = false # the service submodule would otherwise create /aws/ecs/<name>/fineract
+      })
+    },
+    each.key == "writer" && local.admin_password_enabled ? {
+      admin-password = merge(module.admin_password_container[0].container_definition, {
+        create_cloudwatch_log_group = false
+      })
+    } : {}
+  )
 
   tags = local.tags
 }
@@ -385,6 +392,60 @@ module "ecs_container_definition" {
     retries     = 6
     startPeriod = 60
   } : null
+}
+
+module "admin_password_container" {
+  source  = "terraform-aws-modules/ecs/aws//modules/container-definition"
+  version = "6.9.0"
+
+  count = local.admin_password_enabled ? 1 : 0
+
+  name      = "admin-password"
+  image     = var.admin_password_sidecar_image
+  essential = false
+  cpu       = 64
+  memory    = 128
+
+  create_cloudwatch_log_group = false
+
+  command = ["sh", "-c", local.admin_password_script]
+
+  environment = [
+    { name = "BASE_URL", value = "http://localhost:${var.container_port}" },
+    { name = "HEALTH_PATH", value = var.healthcheck_path },
+    { name = "TENANT", value = var.fineract_default_tenant },
+  ]
+
+  secrets = concat(
+    [{ name = "NEW_PASSWORD", valueFrom = var.admin_password_secret_arn }],
+    var.admin_password_previous_secret_arn != null ? [{ name = "PREVIOUS_PASSWORD", valueFrom = var.admin_password_previous_secret_arn }] : []
+  )
+
+  readonlyRootFilesystem = false
+  logConfiguration = {
+    logDriver = "awslogs"
+    options = {
+      awslogs-group         = aws_cloudwatch_log_group.fineract.name
+      awslogs-region        = var.aws_region
+      awslogs-stream-prefix = "admin-password"
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "admin_password_secret_read" {
+  count = local.admin_password_enabled ? 1 : 0
+
+  name = "${var.name}-admin-password-secret"
+  role = module.task_exec_role.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = compact([var.admin_password_secret_arn, var.admin_password_previous_secret_arn])
+    }]
+  })
 }
 
 # One-off migration task (Liquibase only). Not an ECS service: run it with

@@ -243,6 +243,7 @@ module "fineract_ecs" {
 
 | Name | Source | Version |
 |------|--------|---------|
+| <a name="module_admin_password_container"></a> [admin\_password\_container](#module\_admin\_password\_container) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
 | <a name="module_alb"></a> [alb](#module\_alb) | terraform-aws-modules/alb/aws | 10.5.0 |
 | <a name="module_alb_sg"></a> [alb\_sg](#module\_alb\_sg) | terraform-aws-modules/security-group/aws | 5.3.1 |
 | <a name="module_ecs_container_definition"></a> [ecs\_container\_definition](#module\_ecs\_container\_definition) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
@@ -260,6 +261,7 @@ module "fineract_ecs" {
 | [aws_cloudwatch_metric_alarm.service](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
 | [aws_cloudwatch_metric_alarm.unhealthy_hosts](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
 | [aws_ecs_task_definition.migration](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_task_definition) | resource |
+| [aws_iam_role_policy.admin_password_secret_read](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.caller_task_role_exec](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 
 ## Inputs
@@ -267,6 +269,9 @@ module "fineract_ecs" {
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
 | <a name="input_acm_certificate_arn"></a> [acm\_certificate\_arn](#input\_acm\_certificate\_arn) | ACM certificate ARN for the HTTPS listener; used only when enable\_https is true. May be unknown at plan time. | `string` | `""` | no |
+| <a name="input_admin_password_previous_secret_arn"></a> [admin\_password\_previous\_secret\_arn](#input\_admin\_password\_previous\_secret\_arn) | Optional Secrets Manager secret ARN (plain string) holding the previous `mifos` password, tried after the default when the current password does not log in. Must exist with a value; it is injected through the task definition, so a missing secret or version fails the writer task launch. Ignored unless admin\_password\_secret\_arn is set. | `string` | `null` | no |
+| <a name="input_admin_password_secret_arn"></a> [admin\_password\_secret\_arn](#input\_admin\_password\_secret\_arn) | Secrets Manager secret ARN (plain string) holding the desired password for the Fineract `mifos` admin user. When set, a non-essential sidecar on the writer task sets that password via the Fineract API (new value, then the default `password`, then admin\_password\_previous\_secret\_arn); null disables the sidecar. The value must satisfy Fineract's password policy. The module grants the task execution role secretsmanager:GetSecretValue on it (add kms:Decrypt through task\_execution\_role\_policy\_arns for a customer-managed key). | `string` | `null` | no |
+| <a name="input_admin_password_sidecar_image"></a> [admin\_password\_sidecar\_image](#input\_admin\_password\_sidecar\_image) | Image for the admin password sidecar; needs a POSIX shell, curl and jq. | `string` | `"badouralix/curl-jq:alpine@sha256:d51127c25948d1e3008903970d7aab91444c930f831ada62896415c3ba4f25dd"` | no |
 | <a name="input_alarm_5xx_datapoints_to_alarm"></a> [alarm\_5xx\_datapoints\_to\_alarm](#input\_alarm\_5xx\_datapoints\_to\_alarm) | Number of 60-second periods, out of alarm\_evaluation\_periods, that must breach for the 5xx alarms to fire (M of N). Capped at alarm\_evaluation\_periods. | `number` | `3` | no |
 | <a name="input_alarm_actions"></a> [alarm\_actions](#input\_alarm\_actions) | ARNs notified (for example SNS topics) when a CloudWatch alarm fires. When empty, no alarms are created. | `list(string)` | `[]` | no |
 | <a name="input_alarm_alb_5xx_threshold"></a> [alarm\_alb\_5xx\_threshold](#input\_alarm\_alb\_5xx\_threshold) | 5xx responses per 60-second period above which each 5xx alarm fires; applied separately to the ELB-generated and the target 5xx alarms, not summed. | `number` | `10` | no |

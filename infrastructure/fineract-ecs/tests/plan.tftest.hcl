@@ -2007,3 +2007,77 @@ run "long_name_without_alb_name_rejected" {
 
   expect_failures = [var.alb_name]
 }
+
+run "admin_password_sidecar_absent_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(module.admin_password_container) == 0 && length(aws_iam_role_policy.admin_password_secret_read) == 0
+    error_message = "Without admin_password_secret_arn there must be no sidecar and no extra IAM policy."
+  }
+
+  assert {
+    condition     = !contains(keys(module.ecs_services["writer"].container_definitions), "admin-password")
+    error_message = "The writer task must have no admin-password container by default."
+  }
+}
+
+run "admin_password_sidecar_writer_only" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+    admin_password_previous_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-old-GhIjKl"
+  }
+
+  assert {
+    condition = (
+      module.admin_password_container[0].container_definition.essential == false &&
+      one([for s in module.admin_password_container[0].container_definition.secrets : s.valueFrom if s.name == "NEW_PASSWORD"]) == var.admin_password_secret_arn &&
+      one([for s in module.admin_password_container[0].container_definition.secrets : s.valueFrom if s.name == "PREVIOUS_PASSWORD"]) == var.admin_password_previous_secret_arn
+    )
+    error_message = "Sidecar must be non-essential with NEW_PASSWORD and PREVIOUS_PASSWORD secrets wired."
+  }
+
+  assert {
+    condition = (
+      contains(keys(module.ecs_services["writer"].container_definitions), "admin-password") &&
+      !contains(keys(module.ecs_services["reader"].container_definitions), "admin-password") &&
+      !contains(keys(module.ecs_services["batch_worker"].container_definitions), "admin-password")
+    )
+    error_message = "Only the writer task may carry the admin-password sidecar."
+  }
+
+  assert {
+    condition     = module.ecs_container_definition["writer"].container_definition.healthCheck != null && !contains(keys(module.admin_password_container[0].container_definition), "healthCheck")
+    error_message = "The sidecar must not alter the app container health check."
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_role_policy.admin_password_secret_read[0].policy, var.admin_password_secret_arn) && strcontains(aws_iam_role_policy.admin_password_secret_read[0].policy, var.admin_password_previous_secret_arn)
+    error_message = "Execution role policy must allow reading both secrets."
+  }
+}
+
+run "admin_password_sidecar_without_previous" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  assert {
+    condition     = length([for s in module.admin_password_container[0].container_definition.secrets : s if s.name == "PREVIOUS_PASSWORD"]) == 0
+    error_message = "PREVIOUS_PASSWORD must not be injected when no previous ARN is set."
+  }
+}
+
+run "admin_password_secret_arn_invalid_rejected" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn = "not-an-arn"
+  }
+
+  expect_failures = [var.admin_password_secret_arn]
+}

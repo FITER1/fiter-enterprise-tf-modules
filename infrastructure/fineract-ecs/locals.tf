@@ -236,4 +236,38 @@ locals {
   }
 
   health_check_grace_period_seconds = { for key, svc in local.services : key => svc.attach_lb ? 60 : null }
+
+  admin_password_enabled = var.admin_password_secret_arn != null
+
+  admin_password_script = <<-EOT
+    B="$BASE_URL/fineract-provider/api/v1"
+    log() { echo "admin-password: $*"; }
+    login() {
+      jq -n --arg p "$1" '{username:"mifos",password:$p}' | curl -s -o /tmp/auth.json -w '%%{http_code}' \
+        -H "Fineract-Platform-TenantId: $TENANT" -H 'Content-Type: application/json' -d @- "$B/authentication"
+    }
+    change() {
+      uid=$(jq -r '.userId // empty' /tmp/auth.json)
+      [ -n "$uid" ] || { log "no userId in authentication response"; return 1; }
+      printf 'Authorization: Basic %s' "$(printf 'mifos:%s' "$1" | base64 | tr -d '\n')" > /tmp/hdr
+      code=$(jq -n --arg p "$NEW_PASSWORD" '{password:$p,repeatPassword:$p}' | curl -s -o /dev/null -w '%%{http_code}' -X PUT \
+        -H "Fineract-Platform-TenantId: $TENANT" -H 'Content-Type: application/json' -H @/tmp/hdr -d @- "$B/users/$uid")
+      rm -f /tmp/hdr
+      [ "$code" = 200 ] || { log "password update returned HTTP $code"; return 1; }
+      [ "$(login "$NEW_PASSWORD")" = 200 ] || { log "new password does not log in after update"; return 1; }
+    }
+    n=0
+    until [ "$(curl -s -o /dev/null -w '%%{http_code}' "$BASE_URL$HEALTH_PATH")" = 200 ]; do
+      n=$((n + 1))
+      [ "$n" -le 90 ] || { log "Fineract not healthy after 90 attempts"; exit 1; }
+      sleep 10
+    done
+    if [ "$(login "$NEW_PASSWORD")" = 200 ]; then log "already rotated"; exit 0; fi
+    for old in password "$PREVIOUS_PASSWORD"; do
+      [ -n "$old" ] || continue
+      if [ "$(login "$old")" = 200 ] && change "$old"; then log "mifos password updated"; exit 0; fi
+    done
+    log "could not authenticate as mifos with the new, default or previous password"
+    exit 1
+  EOT
 }
