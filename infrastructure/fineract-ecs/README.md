@@ -1,4 +1,4 @@
-<!-- BEGIN_TF_DOCS -->
+<!-- DO NOT UPDATE: Document auto-generated! -->
 # fineract-ecs
 
 Runs Apache Fineract on an existing ECS cluster behind an ALB, with one Fargate service per enabled instance (reader, writer, batchworker, batchmanager, migration). Bring-your-own VPC, subnets, ECS cluster, database and secrets.
@@ -18,7 +18,7 @@ Listener rule priorities 5 (batch jobs), 15 (reader GET/HEAD) and 50 (writer) ar
 
 | Name | Version |
 |------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.0 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.75.0 |
 
 ## Usage
 To use this module in your Terraform environment, include it in your Terraform configuration with the necessary parameters. Below is an example of how to use this module:
@@ -269,8 +269,8 @@ module "fineract_ecs" {
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
 | <a name="input_acm_certificate_arn"></a> [acm\_certificate\_arn](#input\_acm\_certificate\_arn) | ACM certificate ARN for the HTTPS listener; used only when enable\_https is true. May be unknown at plan time. | `string` | `""` | no |
-| <a name="input_admin_password_previous_secret_arn"></a> [admin\_password\_previous\_secret\_arn](#input\_admin\_password\_previous\_secret\_arn) | Optional Secrets Manager secret ARN (plain string) holding the previous `mifos` password, tried after the default when the current password does not log in. Must exist with a value; it is injected through the task definition, so a missing secret or version fails the writer task launch. Ignored unless admin\_password\_secret\_arn is set. | `string` | `null` | no |
-| <a name="input_admin_password_secret_arn"></a> [admin\_password\_secret\_arn](#input\_admin\_password\_secret\_arn) | Secrets Manager secret ARN (plain string) holding the desired password for the Fineract `mifos` admin user. When set, a non-essential sidecar on the writer task sets that password via the Fineract API (new value, then the default `password`, then admin\_password\_previous\_secret\_arn); null disables the sidecar. The value must satisfy Fineract's password policy. The module grants the task execution role secretsmanager:GetSecretValue on it (add kms:Decrypt through task\_execution\_role\_policy\_arns for a customer-managed key). | `string` | `null` | no |
+| <a name="input_admin_password_previous_secret_arn"></a> [admin\_password\_previous\_secret\_arn](#input\_admin\_password\_previous\_secret\_arn) | Optional Secrets Manager secret ARN (plain string) holding the previous `mifos` password, tried after the default when the current password does not log in. Must exist with a value; it is injected through the task definition, so a missing secret or version fails the writer task launch. Ignored unless enable\_admin\_password\_rotation is true. | `string` | `null` | no |
+| <a name="input_admin_password_secret_arn"></a> [admin\_password\_secret\_arn](#input\_admin\_password\_secret\_arn) | Secrets Manager secret ARN (plain string) holding the desired password for the Fineract `mifos` admin user. Required when enable\_admin\_password\_rotation is true; the sidecar on the writer task sets that password via the Fineract API (new value, then the default `password`, then admin\_password\_previous\_secret\_arn). Ignored when the flag is false. The value must satisfy Fineract's password policy. The module grants the task execution role secretsmanager:GetSecretValue on it (add kms:Decrypt through task\_execution\_role\_policy\_arns for a customer-managed key). | `string` | `null` | no |
 | <a name="input_admin_password_sidecar_image"></a> [admin\_password\_sidecar\_image](#input\_admin\_password\_sidecar\_image) | Image for the admin password sidecar; needs a POSIX shell, curl and jq. | `string` | `"badouralix/curl-jq:alpine@sha256:d51127c25948d1e3008903970d7aab91444c930f831ada62896415c3ba4f25dd"` | no |
 | <a name="input_alarm_5xx_datapoints_to_alarm"></a> [alarm\_5xx\_datapoints\_to\_alarm](#input\_alarm\_5xx\_datapoints\_to\_alarm) | Number of 60-second periods, out of alarm\_evaluation\_periods, that must breach for the 5xx alarms to fire (M of N). Capped at alarm\_evaluation\_periods. | `number` | `3` | no |
 | <a name="input_alarm_actions"></a> [alarm\_actions](#input\_alarm\_actions) | ARNs notified (for example SNS topics) when a CloudWatch alarm fires. When empty, no alarms are created. | `list(string)` | `[]` | no |
@@ -295,6 +295,8 @@ module "fineract_ecs" {
 | <a name="input_database_host"></a> [database\_host](#input\_database\_host) | Database hostname. | `string` | n/a | yes |
 | <a name="input_database_port"></a> [database\_port](#input\_database\_port) | Database port. | `number` | n/a | yes |
 | <a name="input_ecs_cluster_arn"></a> [ecs\_cluster\_arn](#input\_ecs\_cluster\_arn) | ECS cluster ARN for services. | `string` | n/a | yes |
+| <a name="input_enable_admin_password_previous"></a> [enable\_admin\_password\_previous](#input\_enable\_admin\_password\_previous) | Inject admin\_password\_previous\_secret\_arn into the sidecar as PREVIOUS\_PASSWORD. Must be plan-time known; requires enable\_admin\_password\_rotation. | `bool` | `false` | no |
+| <a name="input_enable_admin_password_rotation"></a> [enable\_admin\_password\_rotation](#input\_enable\_admin\_password\_rotation) | Run the non-essential admin password sidecar on the writer task. Must be a plan-time known value (it drives resource counts, so it cannot depend on a secret created in the same apply) and requires admin\_password\_secret\_arn, which may itself be unknown until apply. | `bool` | `false` | no |
 | <a name="input_enable_execute_command"></a> [enable\_execute\_command](#input\_enable\_execute\_command) | Enable ECS exec for services. | `bool` | `false` | no |
 | <a name="input_enable_https"></a> [enable\_https](#input\_enable\_https) | Serve HTTPS on 443 with HTTP 80 redirecting to it. Requires acm\_certificate\_arn. When false, allow\_insecure\_http must be true. Explicit so the listener layout is known at plan even when the certificate is created in the same apply. | `bool` | `false` | no |
 | <a name="input_env"></a> [env](#input\_env) | Environment variables applied to every Fineract service and the migration task. | `map(any)` | n/a | yes |
@@ -335,4 +337,4 @@ module "fineract_ecs" {
 | <a name="output_target_group_arns"></a> [target\_group\_arns](#output\_target\_group\_arns) | Target group ARNs keyed by service type (reader and batch only when enabled). |
 | <a name="output_tasks_security_group_id"></a> [tasks\_security\_group\_id](#output\_tasks\_security\_group\_id) | Security group ID for ECS tasks. |
 | <a name="output_vpc_id"></a> [vpc\_id](#output\_vpc\_id) | VPC ID in use. |
-<!-- END_TF_DOCS -->
+<!-- End of Document -->

@@ -462,8 +462,15 @@ variable "fineract_default_tenant_db" {
   }
 }
 
+variable "enable_admin_password_rotation" {
+  description = "Run the non-essential admin password sidecar on the writer task. Must be a plan-time known value (it drives resource counts, so it cannot depend on a secret created in the same apply) and requires admin_password_secret_arn, which may itself be unknown until apply."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "admin_password_secret_arn" {
-  description = "Secrets Manager secret ARN (plain string) holding the desired password for the Fineract `mifos` admin user. When set, a non-essential sidecar on the writer task sets that password via the Fineract API (new value, then the default `password`, then admin_password_previous_secret_arn); null disables the sidecar. The value must satisfy Fineract's password policy. The module grants the task execution role secretsmanager:GetSecretValue on it (add kms:Decrypt through task_execution_role_policy_arns for a customer-managed key)."
+  description = "Secrets Manager secret ARN (plain string) holding the desired password for the Fineract `mifos` admin user. Required when enable_admin_password_rotation is true; the sidecar on the writer task sets that password via the Fineract API (new value, then the default `password`, then admin_password_previous_secret_arn). Ignored when the flag is false. The value must satisfy Fineract's password policy. The module grants the task execution role secretsmanager:GetSecretValue on it (add kms:Decrypt through task_execution_role_policy_arns for a customer-managed key)."
   type        = string
   default     = null
 
@@ -473,8 +480,15 @@ variable "admin_password_secret_arn" {
   }
 }
 
+variable "enable_admin_password_previous" {
+  description = "Inject admin_password_previous_secret_arn into the sidecar as PREVIOUS_PASSWORD. Must be plan-time known; requires enable_admin_password_rotation."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "admin_password_previous_secret_arn" {
-  description = "Optional Secrets Manager secret ARN (plain string) holding the previous `mifos` password, tried after the default when the current password does not log in. Must exist with a value; it is injected through the task definition, so a missing secret or version fails the writer task launch. Ignored unless admin_password_secret_arn is set."
+  description = "Optional Secrets Manager secret ARN (plain string) holding the previous `mifos` password, tried after the default when the current password does not log in. Must exist with a value; it is injected through the task definition, so a missing secret or version fails the writer task launch. Ignored unless enable_admin_password_rotation is true."
   type        = string
   default     = null
 

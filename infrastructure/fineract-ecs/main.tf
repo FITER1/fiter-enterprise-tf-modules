@@ -418,7 +418,7 @@ module "admin_password_container" {
 
   secrets = concat(
     [{ name = "NEW_PASSWORD", valueFrom = var.admin_password_secret_arn }],
-    var.admin_password_previous_secret_arn != null ? [{ name = "PREVIOUS_PASSWORD", valueFrom = var.admin_password_previous_secret_arn }] : []
+    var.enable_admin_password_previous ? [{ name = "PREVIOUS_PASSWORD", valueFrom = var.admin_password_previous_secret_arn }] : []
   )
 
   readonlyRootFilesystem = false
@@ -437,6 +437,13 @@ resource "aws_iam_role_policy" "admin_password_secret_read" {
 
   name = "${var.name}-admin-password-secret"
   role = module.task_exec_role.name
+
+  lifecycle {
+    precondition {
+      condition     = var.admin_password_secret_arn != null
+      error_message = "admin_password_secret_arn is required when enable_admin_password_rotation is true."
+    }
+  }
 
   policy = jsonencode({
     Version = "2012-10-17"

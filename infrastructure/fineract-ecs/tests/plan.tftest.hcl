@@ -2026,6 +2026,8 @@ run "admin_password_sidecar_writer_only" {
   command = plan
 
   variables {
+    enable_admin_password_rotation     = true
+    enable_admin_password_previous     = true
     admin_password_secret_arn          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
     admin_password_previous_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-old-GhIjKl"
   }
@@ -2063,12 +2065,44 @@ run "admin_password_sidecar_without_previous" {
   command = plan
 
   variables {
-    admin_password_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+    enable_admin_password_rotation = true
+    admin_password_secret_arn      = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
   }
 
   assert {
     condition     = length([for s in module.admin_password_container[0].container_definition.secrets : s if s.name == "PREVIOUS_PASSWORD"]) == 0
     error_message = "PREVIOUS_PASSWORD must not be injected when no previous ARN is set."
+  }
+}
+
+run "admin_password_arn_without_flag_no_sidecar" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  assert {
+    condition     = length(module.admin_password_container) == 0 && length(aws_iam_role_policy.admin_password_secret_read) == 0
+    error_message = "A secret ARN without enable_admin_password_rotation must not create the sidecar."
+  }
+}
+
+run "admin_password_flag_without_arn_rejected" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation = true
+  }
+
+  expect_failures = [aws_iam_role_policy.admin_password_secret_read[0]]
+}
+
+run "unknown_admin_password_secret_arn_plans" {
+  command = plan
+
+  module {
+    source = "./tests/unknown_secret"
   }
 }
 

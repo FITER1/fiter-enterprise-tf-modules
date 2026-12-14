@@ -237,7 +237,7 @@ locals {
 
   health_check_grace_period_seconds = { for key, svc in local.services : key => svc.attach_lb ? 60 : null }
 
-  admin_password_enabled = var.admin_password_secret_arn != null
+  admin_password_enabled = var.enable_admin_password_rotation
 
   admin_password_script = <<-EOT
     B="$BASE_URL/fineract-provider/api/v1"
