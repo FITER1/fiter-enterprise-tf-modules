@@ -1938,3 +1938,228 @@ run "all_batch_off_single_writer_allowed" {
     error_message = "Single writer with all other instances disabled must plan."
   }
 }
+
+run "long_name_and_alb_name" {
+  command = plan
+
+  variables {
+    name     = "solesolevaki-ap-southeast-2-development"
+    alb_name = "solesolevaki-ap-southeast-2-dev0"
+  }
+
+  assert {
+    condition     = length(var.name) == 39 && length(var.alb_name) == 32
+    error_message = "Fixture must use a 39-character name and a 32-character alb_name."
+  }
+
+  assert {
+    condition     = module.task_exec_role.name == "solesolevaki-ap-southeast-2-development-ecs-task-exec" && length(module.task_exec_role.name) <= 64
+    error_message = "Task execution role must use the full name, not a name_prefix."
+  }
+
+  assert {
+    condition     = module.ecs_services["writer"].tasks_iam_role_name == "solesolevaki-ap-southeast-2-development-writer" && module.ecs_services["reader"].tasks_iam_role_name == "solesolevaki-ap-southeast-2-development-reader"
+    error_message = "Task roles must use the full service name, not a name_prefix."
+  }
+
+  # The alb module exposes no name output; assert the value wired into it.
+  assert {
+    condition     = coalesce(var.alb_name, var.name) == "solesolevaki-ap-southeast-2-dev0"
+    error_message = "ALB name must come from alb_name."
+  }
+
+  assert {
+    condition     = toset(flatten([for c in module.alb.listener_rules["main/writer"].condition : [for p in c.path_pattern : tolist(p.values)]])) == toset(["/fineract-provider", "/fineract-provider/*"])
+    error_message = "Writer rule must match /fineract-provider and /fineract-provider/*."
+  }
+
+  assert {
+    condition     = anytrue([for c in module.alb.listener_rules["main/reader_get"].condition : length(c.path_pattern) > 0])
+    error_message = "Reader rule must carry a path_pattern condition."
+  }
+
+  assert {
+    condition = (
+      module.alb.listener_rules["main/batch_jobs"].priority == 5 &&
+      module.alb.listener_rules["main/reader_get"].priority == 15 &&
+      module.alb.listener_rules["main/writer"].priority == 50
+    )
+    error_message = "Priorities must be batch_jobs 5 < reader_get 15 < writer 50."
+  }
+}
+
+run "alb_name_too_long_rejected" {
+  command = plan
+
+  variables {
+    alb_name = "solesolevaki-ap-southeast-2-devel"
+  }
+
+  expect_failures = [var.alb_name]
+}
+
+run "long_name_without_alb_name_rejected" {
+  command = plan
+
+  variables {
+    name = "solesolevaki-ap-southeast-2-development"
+  }
+
+  expect_failures = [var.alb_name]
+}
+
+run "admin_password_sidecar_absent_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(module.admin_password_container) == 0 && length(aws_iam_role_policy.admin_password_secret_read) == 0
+    error_message = "Without admin_password_secret_arn there must be no sidecar and no extra IAM policy."
+  }
+
+  assert {
+    condition     = !contains(keys(module.ecs_services["writer"].container_definitions), "admin-password")
+    error_message = "The writer task must have no admin-password container by default."
+  }
+}
+
+run "admin_password_sidecar_writer_only" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation     = true
+    enable_admin_password_previous     = true
+    admin_password_secret_arn          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+    admin_password_previous_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-old-GhIjKl"
+  }
+
+  assert {
+    condition = (
+      module.admin_password_container[0].container_definition.essential == false &&
+      one([for s in module.admin_password_container[0].container_definition.secrets : s.valueFrom if s.name == "NEW_PASSWORD"]) == var.admin_password_secret_arn &&
+      one([for s in module.admin_password_container[0].container_definition.secrets : s.valueFrom if s.name == "PREVIOUS_PASSWORD"]) == var.admin_password_previous_secret_arn
+    )
+    error_message = "Sidecar must be non-essential with NEW_PASSWORD and PREVIOUS_PASSWORD secrets wired."
+  }
+
+  assert {
+    condition = (
+      contains(keys(module.ecs_services["writer"].container_definitions), "admin-password") &&
+      !contains(keys(module.ecs_services["reader"].container_definitions), "admin-password") &&
+      !contains(keys(module.ecs_services["batch_worker"].container_definitions), "admin-password")
+    )
+    error_message = "Only the writer task may carry the admin-password sidecar."
+  }
+
+  assert {
+    condition     = module.ecs_container_definition["writer"].container_definition.healthCheck != null && !contains(keys(module.admin_password_container[0].container_definition), "healthCheck")
+    error_message = "The sidecar must not alter the app container health check."
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_role_policy.admin_password_secret_read[0].policy, var.admin_password_secret_arn) && strcontains(aws_iam_role_policy.admin_password_secret_read[0].policy, var.admin_password_previous_secret_arn)
+    error_message = "Execution role policy must allow reading both secrets."
+  }
+}
+
+run "admin_password_sidecar_without_previous" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation = true
+    admin_password_secret_arn      = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  assert {
+    condition     = length([for s in module.admin_password_container[0].container_definition.secrets : s if s.name == "PREVIOUS_PASSWORD"]) == 0
+    error_message = "PREVIOUS_PASSWORD must not be injected when no previous ARN is set."
+  }
+}
+
+run "admin_password_arn_without_flag_no_sidecar" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  assert {
+    condition     = length(module.admin_password_container) == 0 && length(aws_iam_role_policy.admin_password_secret_read) == 0
+    error_message = "A secret ARN without enable_admin_password_rotation must not create the sidecar."
+  }
+}
+
+run "admin_password_flag_without_arn_rejected" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation = true
+  }
+
+  expect_failures = [aws_iam_role_policy.admin_password_secret_read[0]]
+}
+
+run "admin_password_previous_flag_without_arn_rejected" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation = true
+    enable_admin_password_previous = true
+    admin_password_secret_arn      = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  expect_failures = [aws_iam_role_policy.admin_password_secret_read[0]]
+}
+
+run "admin_password_previous_arn_without_flag_not_granted" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation     = true
+    admin_password_secret_arn          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+    admin_password_previous_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-old-GhIjKl"
+  }
+
+  assert {
+    condition     = jsondecode(aws_iam_role_policy.admin_password_secret_read[0].policy).Statement[0].Resource == ["arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"]
+    error_message = "Previous secret must not be readable unless enable_admin_password_previous is true."
+  }
+}
+
+run "unknown_admin_password_secret_arn_plans" {
+  command = plan
+
+  module {
+    source = "./tests/unknown_secret"
+  }
+}
+
+run "admin_password_secret_arn_invalid_rejected" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn = "not-an-arn"
+  }
+
+  expect_failures = [var.admin_password_secret_arn]
+}
+
+run "admin_password_secret_arn_without_suffix_rejected" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos"
+  }
+
+  expect_failures = [var.admin_password_secret_arn]
+}
+
+run "admin_password_previous_secret_arn_without_suffix_rejected" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+    admin_password_previous_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-old"
+  }
+
+  expect_failures = [var.admin_password_previous_secret_arn]
+}

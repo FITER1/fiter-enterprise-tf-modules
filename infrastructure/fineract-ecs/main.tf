@@ -2,6 +2,10 @@
  * # fineract-ecs
  *
  * Runs Apache Fineract on an existing ECS cluster behind an ALB, with one Fargate service per enabled instance (reader, writer, batchworker, batchmanager, migration). Bring-your-own VPC, subnets, ECS cluster, database and secrets.
+ *
+ * `name` may be at most 50 characters (the longest role is `<name>-batch_manager`, limit 64). `alb_name` (default `name`) is capped at 32 by AWS.
+ *
+ * Listener rule priorities 5 (batch jobs), 15 (reader GET/HEAD) and 50 (writer) are reserved for `/fineract-provider` paths; other services attaching to `alb_listener_arn` must use a priority above 50.
  */
 
 module "alb_sg" {
@@ -56,7 +60,7 @@ module "alb" {
   source  = "terraform-aws-modules/alb/aws"
   version = "10.5.0"
 
-  name               = var.name
+  name               = coalesce(var.alb_name, var.name)
   load_balancer_type = "application"
   vpc_id             = var.vpc_id
   subnets            = var.public_subnet_ids
@@ -163,10 +167,34 @@ module "alb" {
                   http_request_method = {
                     values = ["GET", "HEAD"]
                   }
+                },
+                {
+                  path_pattern = {
+                    values = local.fineract_path_patterns
+                  }
                 }
               ]
             }
           } : {},
+          {
+            writer = {
+              priority = local.listener_rule_priority.writer
+              actions = [
+                {
+                  forward = {
+                    target_group_key = "writer"
+                  }
+                }
+              ]
+              conditions = [
+                {
+                  path_pattern = {
+                    values = local.fineract_path_patterns
+                  }
+                }
+              ]
+            }
+          },
           local.job_enabled ? {
             batch_jobs = {
               priority = local.listener_rule_priority.batch_jobs
@@ -205,7 +233,8 @@ module "task_exec_role" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role"
   version = "6.0.1"
 
-  name = "${var.name}-ecs-task-exec"
+  name            = "${var.name}-ecs-task-exec"
+  use_name_prefix = false
 
   trust_policy_permissions = {
     ECSAssumeRole = {
@@ -253,8 +282,9 @@ module "ecs_services" {
 
   enable_execute_command = var.enable_execute_command
 
-  create_tasks_iam_role = var.create_task_role
-  tasks_iam_role_arn    = var.create_task_role ? null : var.task_role_arn
+  create_tasks_iam_role          = var.create_task_role
+  tasks_iam_role_arn             = var.create_task_role ? null : var.task_role_arn
+  tasks_iam_role_use_name_prefix = false
 
   health_check_grace_period_seconds = local.health_check_grace_period_seconds[each.key]
 
@@ -294,11 +324,18 @@ module "ecs_services" {
     }
   } : {}
 
-  container_definitions = {
-    "${each.key}" = merge(module.ecs_container_definition[each.key].container_definition, {
-      create_cloudwatch_log_group = false # the service submodule would otherwise create /aws/ecs/<name>/fineract
-    })
-  }
+  container_definitions = merge(
+    {
+      "${each.key}" = merge(module.ecs_container_definition[each.key].container_definition, {
+        create_cloudwatch_log_group = false # the service submodule would otherwise create /aws/ecs/<name>/fineract
+      })
+    },
+    each.key == "writer" && local.admin_password_enabled ? {
+      admin-password = merge(module.admin_password_container[0].container_definition, {
+        create_cloudwatch_log_group = false
+      })
+    } : {}
+  )
 
   tags = local.tags
 }
@@ -355,6 +392,71 @@ module "ecs_container_definition" {
     retries     = 6
     startPeriod = 60
   } : null
+}
+
+module "admin_password_container" {
+  source  = "terraform-aws-modules/ecs/aws//modules/container-definition"
+  version = "6.9.0"
+
+  count = local.admin_password_enabled ? 1 : 0
+
+  name      = "admin-password"
+  image     = var.admin_password_sidecar_image
+  essential = false
+  cpu       = 64
+  memory    = 128
+
+  create_cloudwatch_log_group = false
+
+  command = ["sh", "-c", local.admin_password_script]
+
+  environment = [
+    { name = "BASE_URL", value = "http://localhost:${var.container_port}" },
+    { name = "HEALTH_PATH", value = var.healthcheck_path },
+    { name = "TENANT", value = var.fineract_default_tenant },
+  ]
+
+  secrets = concat(
+    [{ name = "NEW_PASSWORD", valueFrom = var.admin_password_secret_arn }],
+    var.enable_admin_password_previous ? [{ name = "PREVIOUS_PASSWORD", valueFrom = var.admin_password_previous_secret_arn }] : []
+  )
+
+  readonlyRootFilesystem = false
+  logConfiguration = {
+    logDriver = "awslogs"
+    options = {
+      awslogs-group         = aws_cloudwatch_log_group.fineract.name
+      awslogs-region        = var.aws_region
+      awslogs-stream-prefix = "admin-password"
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "admin_password_secret_read" {
+  count = local.admin_password_enabled ? 1 : 0
+
+  name = "${var.name}-admin-password-secret"
+  role = module.task_exec_role.name
+
+  lifecycle {
+    precondition {
+      condition     = var.admin_password_secret_arn != null
+      error_message = "admin_password_secret_arn is required when enable_admin_password_rotation is true."
+    }
+    precondition {
+      condition     = !var.enable_admin_password_previous || var.admin_password_previous_secret_arn != null
+      error_message = "admin_password_previous_secret_arn is required when enable_admin_password_previous is true."
+    }
+  }
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = compact([var.admin_password_secret_arn, var.enable_admin_password_previous ? var.admin_password_previous_secret_arn : null])
+    }]
+  })
 }
 
 # One-off migration task (Liquibase only). Not an ECS service: run it with

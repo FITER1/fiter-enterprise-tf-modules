@@ -1,6 +1,17 @@
 variable "name" {
-  description = "Base name for all resources."
+  description = "Base name for all resources (max 50 characters)."
   type        = string
+}
+
+variable "alb_name" {
+  description = "ALB name (max 32 characters). Defaults to `name`."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = length(coalesce(var.alb_name, var.name)) <= 32
+    error_message = "The effective ALB name (alb_name, or name when unset) must be at most 32 characters; set alb_name to a shorter value."
+  }
 }
 
 variable "aws_region" {
@@ -415,7 +426,7 @@ variable "secrets" {
 
   validation {
     condition     = alltrue([for s in values(var.secrets) : can(regex("^arn:aws[a-z-]*:secretsmanager:", s.arn))])
-    error_message = "Each secrets entry must have a full Secrets Manager secret ARN (arn:aws:secretsmanager:...)."
+    error_message = "Each secrets entry must have a full Secrets Manager secret ARN including the 6-character suffix."
   }
 
   validation {
@@ -449,4 +460,47 @@ variable "fineract_default_tenant_db" {
     condition     = length(trimspace(var.fineract_default_tenant_db)) > 0
     error_message = "fineract_default_tenant_db must be a non-empty database name."
   }
+}
+
+variable "enable_admin_password_rotation" {
+  description = "Run the non-essential admin password sidecar on the writer task. Must be a plan-time known value (it drives resource counts, so it cannot depend on a secret created in the same apply) and requires admin_password_secret_arn, which may itself be unknown until apply."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "admin_password_secret_arn" {
+  description = "Secrets Manager secret ARN (plain string) holding the desired password for the Fineract `mifos` admin user. Required when enable_admin_password_rotation is true; the sidecar on the writer task sets that password via the Fineract API (new value, then the default `password`, then admin_password_previous_secret_arn). Ignored when the flag is false. The value must satisfy Fineract's password policy. The module grants the task execution role secretsmanager:GetSecretValue on it (add kms:Decrypt through task_execution_role_policy_arns for a customer-managed key)."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.admin_password_secret_arn == null || can(regex("^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+-[A-Za-z0-9]{6}$", var.admin_password_secret_arn))
+    error_message = "admin_password_secret_arn must be null or a full Secrets Manager secret ARN including the 6-character suffix."
+  }
+}
+
+variable "enable_admin_password_previous" {
+  description = "Inject admin_password_previous_secret_arn into the sidecar as PREVIOUS_PASSWORD. Must be plan-time known; requires enable_admin_password_rotation."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "admin_password_previous_secret_arn" {
+  description = "Optional Secrets Manager secret ARN (plain string) holding the previous `mifos` password, tried after the default when the current password does not log in. Must exist with a value; it is injected through the task definition, so a missing secret or version fails the writer task launch. Ignored unless enable_admin_password_rotation is true."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.admin_password_previous_secret_arn == null || can(regex("^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+-[A-Za-z0-9]{6}$", var.admin_password_previous_secret_arn))
+    error_message = "admin_password_previous_secret_arn must be null or a full Secrets Manager secret ARN including the 6-character suffix."
+  }
+}
+
+variable "admin_password_sidecar_image" {
+  description = "Image for the admin password sidecar; needs a POSIX shell, curl and jq."
+  type        = string
+  default     = "badouralix/curl-jq:alpine@sha256:d51127c25948d1e3008903970d7aab91444c930f831ada62896415c3ba4f25dd"
+  nullable    = false
 }

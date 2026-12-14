@@ -152,7 +152,10 @@ locals {
   listener_rule_priority = {
     batch_jobs = 5
     reader_get = 15
+    writer     = 50
   }
+
+  fineract_path_patterns = ["/fineract-provider", "/fineract-provider/*"]
 
   services = {
     writer = {
@@ -233,4 +236,61 @@ locals {
   }
 
   health_check_grace_period_seconds = { for key, svc in local.services : key => svc.attach_lb ? 60 : null }
+
+  admin_password_enabled = var.enable_admin_password_rotation
+
+  admin_password_script = <<-EOT
+    B="$BASE_URL/fineract-provider/api/v1"
+    log() { echo "admin-password: $*"; }
+    cu() { curl -s --connect-timeout 5 --max-time 30 "$@"; }
+    login() {
+      P="$1" jq -n '{username:"mifos",password:env.P}' | cu -o /tmp/auth.json -w '%%{http_code}' \
+        -H "Fineract-Platform-TenantId: $TENANT" -H 'Content-Type: application/json' -d @- "$B/authentication"
+    }
+    change() {
+      uid=$(jq -r '.userId // empty' /tmp/auth.json)
+      [ -n "$uid" ] || { log "no userId in authentication response"; return 1; }
+      printf 'Authorization: Basic %s' "$(printf 'mifos:%s' "$1" | base64 | tr -d '\n')" > /tmp/hdr
+      code=$(P="$NEW_PASSWORD" jq -n '{password:env.P,repeatPassword:env.P}' | cu -o /dev/null -w '%%{http_code}' -X PUT \
+        -H "Fineract-Platform-TenantId: $TENANT" -H 'Content-Type: application/json' -H @/tmp/hdr -d @- "$B/users/$uid")
+      rm -f /tmp/hdr
+      [ "$code" = 200 ] || { log "password update returned HTTP $code"; return 1; }
+      [ "$(login "$NEW_PASSWORD")" = 200 ] || { log "new password does not log in after update"; return 1; }
+    }
+    attempt() {
+      transient=0
+      code=$(login "$NEW_PASSWORD")
+      if [ "$code" = 200 ]; then log "already rotated"; return 0; fi
+      [ "$code" = 401 ] || transient=1
+      for old in password "$PREVIOUS_PASSWORD"; do
+        [ -n "$old" ] || continue
+        code=$(login "$old")
+        if [ "$code" = 200 ]; then
+          change "$old" && { log "mifos password updated"; return 0; }
+          transient=1
+        elif [ "$code" != 401 ]; then
+          transient=1
+        fi
+      done
+      [ "$transient" = 0 ] && return 2
+      return 1
+    }
+    n=0
+    until [ "$(cu -o /dev/null -w '%%{http_code}' "$BASE_URL$HEALTH_PATH")" = 200 ]; do
+      n=$((n + 1))
+      [ "$n" -le 90 ] || { log "Fineract not healthy after 90 attempts"; exit 1; }
+      sleep 10
+    done
+    i=1
+    while [ "$i" -le 5 ]; do
+      attempt; rc=$?
+      [ "$rc" = 0 ] && exit 0
+      [ "$rc" = 2 ] && break
+      log "attempt $i of 5 failed transiently"
+      i=$((i + 1))
+      [ "$i" -gt 5 ] || sleep 30
+    done
+    log "could not set the mifos password (new, default and previous password rejected or Fineract unavailable)"
+    exit 1
+  EOT
 }

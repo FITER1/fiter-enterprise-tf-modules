@@ -3,6 +3,10 @@
 
 Runs Apache Fineract on an existing ECS cluster behind an ALB, with one Fargate service per enabled instance (reader, writer, batchworker, batchmanager, migration). Bring-your-own VPC, subnets, ECS cluster, database and secrets.
 
+`name` may be at most 50 characters (the longest role is `<name>-batch_manager`, limit 64). `alb_name` (default `name`) is capped at 32 by AWS.
+
+Listener rule priorities 5 (batch jobs), 15 (reader GET/HEAD) and 50 (writer) are reserved for `/fineract-provider` paths; other services attaching to `alb_listener_arn` must use a priority above 50.
+
 ## Requirements
 
 | Name | Version |
@@ -239,6 +243,7 @@ module "fineract_ecs" {
 
 | Name | Source | Version |
 |------|--------|---------|
+| <a name="module_admin_password_container"></a> [admin\_password\_container](#module\_admin\_password\_container) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
 | <a name="module_alb"></a> [alb](#module\_alb) | terraform-aws-modules/alb/aws | 10.5.0 |
 | <a name="module_alb_sg"></a> [alb\_sg](#module\_alb\_sg) | terraform-aws-modules/security-group/aws | 5.3.1 |
 | <a name="module_ecs_container_definition"></a> [ecs\_container\_definition](#module\_ecs\_container\_definition) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
@@ -256,6 +261,7 @@ module "fineract_ecs" {
 | [aws_cloudwatch_metric_alarm.service](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
 | [aws_cloudwatch_metric_alarm.unhealthy_hosts](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
 | [aws_ecs_task_definition.migration](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_task_definition) | resource |
+| [aws_iam_role_policy.admin_password_secret_read](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.caller_task_role_exec](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 
 ## Inputs
@@ -263,6 +269,9 @@ module "fineract_ecs" {
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
 | <a name="input_acm_certificate_arn"></a> [acm\_certificate\_arn](#input\_acm\_certificate\_arn) | ACM certificate ARN for the HTTPS listener; used only when enable\_https is true. May be unknown at plan time. | `string` | `""` | no |
+| <a name="input_admin_password_previous_secret_arn"></a> [admin\_password\_previous\_secret\_arn](#input\_admin\_password\_previous\_secret\_arn) | Optional Secrets Manager secret ARN (plain string) holding the previous `mifos` password, tried after the default when the current password does not log in. Must exist with a value; it is injected through the task definition, so a missing secret or version fails the writer task launch. Ignored unless enable\_admin\_password\_rotation is true. | `string` | `null` | no |
+| <a name="input_admin_password_secret_arn"></a> [admin\_password\_secret\_arn](#input\_admin\_password\_secret\_arn) | Secrets Manager secret ARN (plain string) holding the desired password for the Fineract `mifos` admin user. Required when enable\_admin\_password\_rotation is true; the sidecar on the writer task sets that password via the Fineract API (new value, then the default `password`, then admin\_password\_previous\_secret\_arn). Ignored when the flag is false. The value must satisfy Fineract's password policy. The module grants the task execution role secretsmanager:GetSecretValue on it (add kms:Decrypt through task\_execution\_role\_policy\_arns for a customer-managed key). | `string` | `null` | no |
+| <a name="input_admin_password_sidecar_image"></a> [admin\_password\_sidecar\_image](#input\_admin\_password\_sidecar\_image) | Image for the admin password sidecar; needs a POSIX shell, curl and jq. | `string` | `"badouralix/curl-jq:alpine@sha256:d51127c25948d1e3008903970d7aab91444c930f831ada62896415c3ba4f25dd"` | no |
 | <a name="input_alarm_5xx_datapoints_to_alarm"></a> [alarm\_5xx\_datapoints\_to\_alarm](#input\_alarm\_5xx\_datapoints\_to\_alarm) | Number of 60-second periods, out of alarm\_evaluation\_periods, that must breach for the 5xx alarms to fire (M of N). Capped at alarm\_evaluation\_periods. | `number` | `3` | no |
 | <a name="input_alarm_actions"></a> [alarm\_actions](#input\_alarm\_actions) | ARNs notified (for example SNS topics) when a CloudWatch alarm fires. When empty, no alarms are created. | `list(string)` | `[]` | no |
 | <a name="input_alarm_alb_5xx_threshold"></a> [alarm\_alb\_5xx\_threshold](#input\_alarm\_alb\_5xx\_threshold) | 5xx responses per 60-second period above which each 5xx alarm fires; applied separately to the ELB-generated and the target 5xx alarms, not summed. | `number` | `10` | no |
@@ -273,6 +282,7 @@ module "fineract_ecs" {
 | <a name="input_alb_access_logs_prefix"></a> [alb\_access\_logs\_prefix](#input\_alb\_access\_logs\_prefix) | Optional S3 key prefix for ALB access logs; only used when alb\_access\_logs\_bucket is set. | `string` | `null` | no |
 | <a name="input_alb_deletion_protection"></a> [alb\_deletion\_protection](#input\_alb\_deletion\_protection) | Enable deletion protection on the ALB. | `bool` | `true` | no |
 | <a name="input_alb_internal"></a> [alb\_internal](#input\_alb\_internal) | Whether the ALB is internal. | `bool` | `false` | no |
+| <a name="input_alb_name"></a> [alb\_name](#input\_alb\_name) | ALB name (max 32 characters). Defaults to `name`. | `string` | `null` | no |
 | <a name="input_alb_ssl_policy"></a> [alb\_ssl\_policy](#input\_alb\_ssl\_policy) | SSL policy for the HTTPS listener; only used when enable\_https is true. | `string` | `"ELBSecurityPolicy-TLS13-1-2-2021-06"` | no |
 | <a name="input_allow_insecure_http"></a> [allow\_insecure\_http](#input\_allow\_insecure\_http) | Allow serving plain HTTP on port 80 when enable\_https is false. Development only; production must set enable\_https. | `bool` | `false` | no |
 | <a name="input_assign_public_ip"></a> [assign\_public\_ip](#input\_assign\_public\_ip) | Assign a public IP to tasks. Should remain false for private subnets. | `bool` | `false` | no |
@@ -285,6 +295,8 @@ module "fineract_ecs" {
 | <a name="input_database_host"></a> [database\_host](#input\_database\_host) | Database hostname. | `string` | n/a | yes |
 | <a name="input_database_port"></a> [database\_port](#input\_database\_port) | Database port. | `number` | n/a | yes |
 | <a name="input_ecs_cluster_arn"></a> [ecs\_cluster\_arn](#input\_ecs\_cluster\_arn) | ECS cluster ARN for services. | `string` | n/a | yes |
+| <a name="input_enable_admin_password_previous"></a> [enable\_admin\_password\_previous](#input\_enable\_admin\_password\_previous) | Inject admin\_password\_previous\_secret\_arn into the sidecar as PREVIOUS\_PASSWORD. Must be plan-time known; requires enable\_admin\_password\_rotation. | `bool` | `false` | no |
+| <a name="input_enable_admin_password_rotation"></a> [enable\_admin\_password\_rotation](#input\_enable\_admin\_password\_rotation) | Run the non-essential admin password sidecar on the writer task. Must be a plan-time known value (it drives resource counts, so it cannot depend on a secret created in the same apply) and requires admin\_password\_secret\_arn, which may itself be unknown until apply. | `bool` | `false` | no |
 | <a name="input_enable_execute_command"></a> [enable\_execute\_command](#input\_enable\_execute\_command) | Enable ECS exec for services. | `bool` | `false` | no |
 | <a name="input_enable_https"></a> [enable\_https](#input\_enable\_https) | Serve HTTPS on 443 with HTTP 80 redirecting to it. Requires acm\_certificate\_arn. When false, allow\_insecure\_http must be true. Explicit so the listener layout is known at plan even when the certificate is created in the same apply. | `bool` | `false` | no |
 | <a name="input_env"></a> [env](#input\_env) | Environment variables applied to every Fineract service and the migration task. | `map(any)` | n/a | yes |
@@ -296,7 +308,7 @@ module "fineract_ecs" {
 | <a name="input_instances"></a> [instances](#input\_instances) | Per-instance settings (reader, writer, batchworker, batchmanager, migration): enablement, replicas, CPU/memory, autoscaling and extra env. | <pre>object({<br/>    reader = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 4096)<br/>      cpu                               = optional(number, 2048)<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    writer = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 4096)<br/>      cpu                               = number<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    batchworker = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 2048)<br/>      cpu                               = number<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    batchmanager = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 4096)<br/>      cpu                               = number<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    migration = object({<br/>      enabled = bool<br/>      memory  = optional(number, 2048)<br/>      cpu     = number<br/>      env     = map(any)<br/>    })<br/>  })</pre> | n/a | yes |
 | <a name="input_log_kms_key_arn"></a> [log\_kms\_key\_arn](#input\_log\_kms\_key\_arn) | Optional KMS key ARN used to encrypt the CloudWatch log group. The key policy must allow the logs service. | `string` | `null` | no |
 | <a name="input_log_retention_in_days"></a> [log\_retention\_in\_days](#input\_log\_retention\_in\_days) | CloudWatch log retention in days. | `number` | `90` | no |
-| <a name="input_name"></a> [name](#input\_name) | Base name for all resources. | `string` | n/a | yes |
+| <a name="input_name"></a> [name](#input\_name) | Base name for all resources (max 50 characters). | `string` | n/a | yes |
 | <a name="input_private_subnet_ids"></a> [private\_subnet\_ids](#input\_private\_subnet\_ids) | Private subnet IDs for ECS tasks. | `list(string)` | n/a | yes |
 | <a name="input_public_subnet_ids"></a> [public\_subnet\_ids](#input\_public\_subnet\_ids) | Public subnet IDs for the ALB. | `list(string)` | n/a | yes |
 | <a name="input_secrets"></a> [secrets](#input\_secrets) | Secrets Manager secrets injected as container secrets, keyed by environment variable name. arn is the full secret ARN (including the random suffix); key selects a JSON key within the secret (null injects the whole secret string). Rendered as <arn>:<key>:: . The caller must grant the task execution role secretsmanager:GetSecretValue on these ARNs (and kms:Decrypt for customer-managed KMS keys), e.g. via task\_execution\_role\_policy\_arns; the module does not. | <pre>map(object({<br/>    arn = string<br/>    key = optional(string)<br/>  }))</pre> | `{}` | no |

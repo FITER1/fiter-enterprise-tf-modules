@@ -12,6 +12,37 @@ data "aws_caller_identity" "current" {}
 
 locals {
   secret_readers = length(var.secret_reader_arns) == 0 ? ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"] : var.secret_reader_arns
+
+  strong_secrets = { for k, v in var.secrets : k => v if v.policy == "strong" }
+  strong_passwords = {
+    for k, v in local.strong_secrets : k => join("", [
+      for i in range(v.passwordLength) :
+      i % 2 == 0 ? substr(random_string.strong_upper_digit[k].result, floor(i / 2), 1) : substr(random_string.strong_lower_special[k].result, floor(i / 2), 1)
+    ])
+  }
+}
+
+resource "random_string" "strong_upper_digit" {
+  for_each = local.strong_secrets
+
+  length      = ceil(each.value.passwordLength / 2)
+  lower       = false
+  special     = false
+  min_upper   = 1
+  min_numeric = 1
+  keepers     = { generation = each.value.generation }
+}
+
+resource "random_string" "strong_lower_special" {
+  for_each = local.strong_secrets
+
+  length           = floor(each.value.passwordLength / 2)
+  upper            = false
+  numeric          = false
+  min_lower        = 1
+  min_special      = 1
+  override_special = "!#%*+-=?@^"
+  keepers          = { generation = each.value.generation }
 }
 
 module "secrets_manager" {
@@ -40,7 +71,8 @@ module "secrets_manager" {
   }
 
   # Version
-  create_random_password           = true
+  create_random_password           = each.value.policy != "strong"
+  secret_string                    = each.value.policy == "strong" ? sensitive(local.strong_passwords[each.key]) : null
   random_password_length           = each.value.passwordLength
   random_password_override_special = each.value.overridesSpecialChar
 
