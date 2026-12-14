@@ -1,0 +1,392 @@
+variable "name" {
+  description = "Base name for all resources."
+  type        = string
+}
+
+variable "aws_region" {
+  description = "AWS region for CloudWatch log configuration."
+  type        = string
+}
+
+variable "tags" {
+  description = "Additional tags applied to all resources."
+  type        = map(string)
+  default     = {}
+}
+
+variable "vpc_id" {
+  description = "VPC ID where resources are created."
+  type        = string
+}
+
+variable "public_subnet_ids" {
+  description = "Public subnet IDs for the ALB."
+  type        = list(string)
+}
+
+variable "private_subnet_ids" {
+  description = "Private subnet IDs for ECS tasks."
+  type        = list(string)
+}
+
+variable "ecs_cluster_arn" {
+  description = "ECS cluster ARN for services."
+  type        = string
+}
+
+variable "acm_certificate_arn" {
+  description = "ACM certificate ARN for the HTTPS listener. Required unless allow_insecure_http is true; when set, HTTP on port 80 redirects to HTTPS."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.acm_certificate_arn != "" || var.allow_insecure_http
+    error_message = "acm_certificate_arn is required. Set it to serve HTTPS, or set allow_insecure_http = true (development only) to serve plain HTTP."
+  }
+}
+
+variable "allow_insecure_http" {
+  description = "Allow serving plain HTTP on port 80 without an ACM certificate. Development only; production must set acm_certificate_arn."
+  type        = bool
+  default     = false
+}
+
+variable "alb_internal" {
+  description = "Whether the ALB is internal."
+  type        = bool
+  default     = false
+}
+
+variable "alb_deletion_protection" {
+  description = "Enable deletion protection on the ALB."
+  type        = bool
+  default     = true
+}
+
+variable "alb_ssl_policy" {
+  description = "SSL policy for the HTTPS listener; only used when acm_certificate_arn is set."
+  type        = string
+  default     = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.alb_ssl_policy)) > 0
+    error_message = "alb_ssl_policy must be a non-empty SSL policy name."
+  }
+}
+
+variable "alb_access_logs_bucket" {
+  description = "S3 bucket name for ALB access logs. When null, access logs are disabled. The bucket policy must allow the regional ELB log delivery principal, and the bucket must use SSE-S3 (not KMS) encryption."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.alb_access_logs_bucket == null || try(length(trimspace(var.alb_access_logs_bucket)) > 0, false)
+    error_message = "alb_access_logs_bucket must be null or a non-empty bucket name."
+  }
+}
+
+variable "alb_access_logs_prefix" {
+  description = "Optional S3 key prefix for ALB access logs; only used when alb_access_logs_bucket is set."
+  type        = string
+  default     = null
+}
+
+variable "associate_waf" {
+  description = "Associate waf_web_acl_arn with the ALB. Set to true to use waf_web_acl_arn; this must be known at plan time, unlike waf_web_acl_arn."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "waf_web_acl_arn" {
+  description = "WAFv2 web ACL ARN to associate with the ALB when associate_waf is true; must be null otherwise."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.associate_waf ? try(length(trimspace(var.waf_web_acl_arn)) > 0, false) : var.waf_web_acl_arn == null
+    error_message = "waf_web_acl_arn must be a non-empty ARN when associate_waf is true and null when it is false."
+  }
+}
+
+variable "alarm_actions" {
+  description = "ARNs notified (for example SNS topics) when a CloudWatch alarm fires. When empty, no alarms are created."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for arn in var.alarm_actions : length(trimspace(arn)) > 0])
+    error_message = "alarm_actions must not contain empty strings."
+  }
+}
+
+variable "alarm_alb_5xx_threshold" {
+  description = "5xx responses per 60-second period above which each 5xx alarm fires; applied separately to the ELB-generated and the target 5xx alarms, not summed."
+  type        = number
+  default     = 10
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_alb_5xx_threshold >= 0
+    error_message = "alarm_alb_5xx_threshold must be >= 0."
+  }
+}
+
+variable "alarm_cpu_threshold" {
+  description = "Average service CPU utilization percentage that triggers the CPU alarms."
+  type        = number
+  default     = 80
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_cpu_threshold >= 0 && var.alarm_cpu_threshold <= 100
+    error_message = "alarm_cpu_threshold must be between 0 and 100."
+  }
+}
+
+variable "alarm_memory_threshold" {
+  description = "Average service memory utilization percentage that triggers the memory alarms."
+  type        = number
+  default     = 80
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_memory_threshold >= 0 && var.alarm_memory_threshold <= 100
+    error_message = "alarm_memory_threshold must be between 0 and 100."
+  }
+}
+
+variable "alarm_evaluation_periods" {
+  description = "Number of 60-second periods evaluated for each alarm."
+  type        = number
+  default     = 5
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_evaluation_periods >= 1 && floor(var.alarm_evaluation_periods) == var.alarm_evaluation_periods && var.alarm_evaluation_periods <= 1440
+    error_message = "alarm_evaluation_periods must be an integer between 1 and 1440."
+  }
+}
+
+variable "alarm_5xx_datapoints_to_alarm" {
+  description = "Number of 60-second periods, out of alarm_evaluation_periods, that must breach for the 5xx alarms to fire (M of N). Capped at alarm_evaluation_periods."
+  type        = number
+  default     = 3
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_5xx_datapoints_to_alarm >= 1 && floor(var.alarm_5xx_datapoints_to_alarm) == var.alarm_5xx_datapoints_to_alarm
+    error_message = "alarm_5xx_datapoints_to_alarm must be an integer of at least 1."
+  }
+}
+
+variable "container_port" {
+  description = "Container port exposed by the Fineract image."
+  type        = number
+  default     = 8080
+}
+
+variable "assign_public_ip" {
+  description = "Assign a public IP to tasks. Should remain false for private subnets."
+  type        = bool
+  default     = false
+}
+
+variable "enable_execute_command" {
+  description = "Enable ECS exec for services."
+  type        = bool
+  default     = false
+}
+
+variable "log_retention_in_days" {
+  description = "CloudWatch log retention in days."
+  type        = number
+  default     = 90
+
+  validation {
+    condition     = contains([0, 1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653], var.log_retention_in_days)
+    error_message = "log_retention_in_days must be a value CloudWatch Logs accepts (0 for never expire)."
+  }
+}
+
+variable "log_kms_key_arn" {
+  description = "Optional KMS key ARN used to encrypt the CloudWatch log group. The key policy must allow the logs service."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.log_kms_key_arn == null || try(length(trimspace(var.log_kms_key_arn)) > 0, false)
+    error_message = "log_kms_key_arn must be null or a non-empty ARN."
+  }
+}
+
+variable "create_task_role" {
+  description = "Create a task role per service. Set to false to use task_role_arn instead; this must be known at plan time, unlike task_role_arn."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+variable "task_role_arn" {
+  description = "IAM role ARN used as the task role by the services and the migration task when create_task_role is false; must be empty otherwise. When create_task_role is true each service gets a module-created task role and the migration task has none."
+  type        = string
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.create_task_role ? var.task_role_arn == "" : length(trimspace(var.task_role_arn)) > 0
+    error_message = "task_role_arn must be set when create_task_role is false and empty when it is true."
+  }
+}
+
+variable "task_execution_role_policy_arns" {
+  description = "Additional managed policy ARNs to attach to the ECS task execution role."
+  type        = map(string)
+  default     = {}
+}
+
+variable "image" {
+  description = "Container image URI for Fineract."
+  type        = string
+}
+
+variable "database_host" {
+  description = "Database hostname."
+  type        = string
+}
+
+variable "database_engine" {
+  description = "Database engine: mysql, postgresql or mariadb."
+  type        = string
+
+  validation {
+    condition     = contains(["mysql", "postgresql", "mariadb"], var.database_engine)
+    error_message = "database_engine must be mysql, postgresql or mariadb."
+  }
+}
+
+variable "database_port" {
+  description = "Database port."
+  type        = number
+}
+
+variable "container_healthcheck_command" {
+  description = "Override for the ECS container health check command. When null, busybox wget is run against container_port and healthcheck_path; set this for images without busybox/wget."
+  type        = list(string)
+  default     = null
+
+  validation {
+    condition     = var.container_healthcheck_command == null || try(length(var.container_healthcheck_command) > 0, false)
+    error_message = "container_healthcheck_command must be null or a non-empty list."
+  }
+}
+
+variable "healthcheck_path" {
+  description = "HTTP path used by the ALB target group health checks and the default container health check. Must start with / and contain no single quote."
+  type        = string
+
+  validation {
+    condition     = startswith(var.healthcheck_path, "/") && !strcontains(var.healthcheck_path, "'")
+    error_message = "healthcheck_path must start with / and must not contain a single quote."
+  }
+}
+
+variable "env" {
+  description = "Environment variables applied to every Fineract service and the migration task."
+  type        = map(any)
+}
+
+variable "instances" {
+  description = "Per-instance settings (reader, writer, batchworker, batchmanager, migration): enablement, replicas, CPU/memory, autoscaling and extra env."
+  type = object({
+    reader = object({
+      enabled                           = bool
+      replicas                          = number
+      memory                            = optional(number, 4096)
+      cpu                               = optional(number, 2000)
+      autoscaling_enabled               = bool
+      minReplicas                       = number
+      maxReplicas                       = number
+      targetCPUUtilizationPercentage    = number
+      targetMemoryUtilizationPercentage = number
+      env                               = map(any)
+    })
+    writer = object({
+      enabled                           = bool
+      replicas                          = number
+      memory                            = optional(number, 4096)
+      cpu                               = number
+      autoscaling_enabled               = bool
+      minReplicas                       = number
+      maxReplicas                       = number
+      targetCPUUtilizationPercentage    = number
+      targetMemoryUtilizationPercentage = number
+      env                               = map(any)
+    })
+    batchworker = object({
+      enabled                           = bool
+      replicas                          = number
+      memory                            = optional(number, 2048)
+      cpu                               = number
+      autoscaling_enabled               = bool
+      minReplicas                       = number
+      maxReplicas                       = number
+      targetCPUUtilizationPercentage    = number
+      targetMemoryUtilizationPercentage = number
+      env                               = map(any)
+    })
+    batchmanager = object({
+      enabled                           = bool
+      replicas                          = number
+      memory                            = optional(number, 4096)
+      cpu                               = number
+      autoscaling_enabled               = bool
+      minReplicas                       = number
+      maxReplicas                       = number
+      targetCPUUtilizationPercentage    = number
+      targetMemoryUtilizationPercentage = number
+      env                               = map(any)
+    })
+    migration = object({
+      enabled = bool
+      memory  = optional(number, 2048)
+      cpu     = number
+      env     = map(any)
+    })
+  })
+}
+
+variable "secrets" {
+  description = "Secrets Manager secrets injected as container secrets, keyed by environment variable name. arn is the full secret ARN (including the random suffix); key selects a JSON key within the secret (null injects the whole secret string). Rendered as <arn>:<key>:: ."
+  default     = {}
+  type = map(object({
+    arn = string
+    key = optional(string)
+  }))
+
+  validation {
+    condition     = alltrue([for s in values(var.secrets) : can(regex("^arn:aws[a-z-]*:secretsmanager:", s.arn))])
+    error_message = "Each secrets entry must have a full Secrets Manager secret ARN (arn:aws:secretsmanager:...)."
+  }
+
+  validation {
+    condition     = alltrue([for s in values(var.secrets) : s.key == null || try(length(trimspace(s.key)) > 0, false)])
+    error_message = "secrets key must be null or a non-empty JSON key."
+  }
+
+  validation {
+    condition     = alltrue([for s in values(var.secrets) : s.key == null || try(!strcontains(s.key, ":"), true)])
+    error_message = "secrets key must not contain ':'."
+  }
+}
+
+variable "fineract_tenant_db" {
+  description = "Name of the Fineract tenant store database."
+  type        = string
+}
+
+variable "fineract_default_tenant" {
+  description = "Identifier of the default Fineract tenant."
+  type        = string
+}
