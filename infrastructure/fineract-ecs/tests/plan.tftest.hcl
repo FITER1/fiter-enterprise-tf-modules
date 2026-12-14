@@ -2098,6 +2098,33 @@ run "admin_password_flag_without_arn_rejected" {
   expect_failures = [aws_iam_role_policy.admin_password_secret_read[0]]
 }
 
+run "admin_password_previous_flag_without_arn_rejected" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation = true
+    enable_admin_password_previous = true
+    admin_password_secret_arn      = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  expect_failures = [aws_iam_role_policy.admin_password_secret_read[0]]
+}
+
+run "admin_password_previous_arn_without_flag_not_granted" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation     = true
+    admin_password_secret_arn          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+    admin_password_previous_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-old-GhIjKl"
+  }
+
+  assert {
+    condition     = jsondecode(aws_iam_role_policy.admin_password_secret_read[0].policy).Statement[0].Resource == ["arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"]
+    error_message = "Previous secret must not be readable unless enable_admin_password_previous is true."
+  }
+}
+
 run "unknown_admin_password_secret_arn_plans" {
   command = plan
 

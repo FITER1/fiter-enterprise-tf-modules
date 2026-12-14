@@ -443,6 +443,10 @@ resource "aws_iam_role_policy" "admin_password_secret_read" {
       condition     = var.admin_password_secret_arn != null
       error_message = "admin_password_secret_arn is required when enable_admin_password_rotation is true."
     }
+    precondition {
+      condition     = !var.enable_admin_password_previous || var.admin_password_previous_secret_arn != null
+      error_message = "admin_password_previous_secret_arn is required when enable_admin_password_previous is true."
+    }
   }
 
   policy = jsonencode({
@@ -450,7 +454,7 @@ resource "aws_iam_role_policy" "admin_password_secret_read" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["secretsmanager:GetSecretValue"]
-      Resource = compact([var.admin_password_secret_arn, var.admin_password_previous_secret_arn])
+      Resource = compact([var.admin_password_secret_arn, var.enable_admin_password_previous ? var.admin_password_previous_secret_arn : null])
     }]
   })
 }
