@@ -55,6 +55,7 @@ jobs:
             | jq -r '.[] | split("/")[:-1] | join("/")' \
             | grep '^infrastructure/' \
             | grep -v '/example' \
+            | grep -v '/tests' \
             | sort -u \
             | while read -r dir; do [ -d "$dir" ] && echo "$dir"; done \
             | jq -R . | jq -cs .)
