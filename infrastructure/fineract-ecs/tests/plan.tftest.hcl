@@ -1810,3 +1810,80 @@ run "reader_with_manager_without_worker_rejected" {
 
   expect_failures = [var.instances]
 }
+
+run "migration_disabled_null_cpu_allowed" {
+  command = plan
+
+  variables {
+    instances = merge(var.instances, {
+      migration = {
+        enabled = false
+        memory  = 2048
+        cpu     = null
+        env     = {}
+      }
+    })
+  }
+
+  assert {
+    condition     = length(aws_ecs_task_definition.migration) == 0
+    error_message = "A disabled migration instance may have cpu = null."
+  }
+}
+
+run "writer_null_cpu_rejected" {
+  command = plan
+
+  variables {
+    instances = merge(var.instances, {
+      writer = merge(var.instances.writer, { cpu = null })
+    })
+  }
+
+  expect_failures = [var.instances]
+}
+
+run "all_batch_off_writer_replicas_rejected" {
+  command = plan
+
+  variables {
+    instances = merge(var.instances, {
+      reader      = merge(var.instances.reader, { enabled = false })
+      batchworker = merge(var.instances.batchworker, { enabled = false })
+      writer      = merge(var.instances.writer, { replicas = 2 })
+    })
+  }
+
+  expect_failures = [var.instances]
+}
+
+run "all_batch_off_writer_autoscaling_rejected" {
+  command = plan
+
+  variables {
+    instances = merge(var.instances, {
+      reader      = merge(var.instances.reader, { enabled = false })
+      batchworker = merge(var.instances.batchworker, { enabled = false })
+      writer      = merge(var.instances.writer, { autoscaling_enabled = true })
+    })
+  }
+
+  expect_failures = [var.instances]
+}
+
+run "all_batch_off_single_writer_allowed" {
+  command = plan
+
+  variables {
+    instances = merge(var.instances, {
+      reader      = merge(var.instances.reader, { enabled = false })
+      batchworker = merge(var.instances.batchworker, { enabled = false })
+      writer      = merge(var.instances.writer, { replicas = 1 })
+    })
+  }
+
+  assert {
+    condition     = output.service_desired_counts.writer == 1
+    error_message = "Single writer with all other instances disabled must plan."
+  }
+}

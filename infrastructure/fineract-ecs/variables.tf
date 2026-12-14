@@ -362,8 +362,19 @@ variable "instances" {
   })
 
   validation {
-    condition     = alltrue([for i in values(var.instances) : contains([256, 512, 1024, 2048, 4096, 8192, 16384], i.cpu)])
-    error_message = "Each instance cpu must be a Fargate size: 256, 512, 1024, 2048, 4096, 8192 or 16384."
+    condition = alltrue([
+      for name, i in var.instances :
+      i.cpu == null ? (name != "writer" && !i.enabled) : contains([256, 512, 1024, 2048, 4096, 8192, 16384], i.cpu)
+    ])
+    error_message = "Each instance cpu must be a Fargate size: 256, 512, 1024, 2048, 4096, 8192 or 16384. cpu may be null only on a disabled instance (never the writer)."
+  }
+
+  validation {
+    condition = !(
+      !var.instances.reader.enabled && !var.instances.batchmanager.enabled && !var.instances.batchworker.enabled &&
+      (var.instances.writer.replicas > 1 || var.instances.writer.autoscaling_enabled)
+    )
+    error_message = "Enable batchworker (and optionally batchmanager) to scale the writer: with reader, batchmanager and batchworker all disabled the writer runs scheduled jobs itself, so writer replicas > 1 or writer autoscaling would run the scheduler on every replica."
   }
 
   validation {
