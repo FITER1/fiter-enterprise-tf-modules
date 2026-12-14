@@ -79,7 +79,7 @@ module "secrets" {
 | <a name="input_common_tags"></a> [common\_tags](#input\_common\_tags) | Common tags to be applied to all resources | `map(any)` | `{}` | no |
 | <a name="input_path_prefix"></a> [path\_prefix](#input\_path\_prefix) | Secret name prefix, without leading or trailing slash. Defaults to kubernetes/<clustername> when null. | `string` | `null` | no |
 | <a name="input_secret_reader_arns"></a> [secret\_reader\_arns](#input\_secret\_reader\_arns) | List of ARNs that can read the secrets | `list(string)` | `[]` | no |
-| <a name="input_secrets"></a> [secrets](#input\_secrets) | Secrets to be generated | <pre>map(object({<br/>    passwordLength       = optional(number, 32)<br/>    overridesSpecialChar = optional(string, "!#$%&*()-_=+[]{}<>:?")<br/>  }))</pre> | `{}` | no |
+| <a name="input_secrets"></a> [secrets](#input\_secrets) | Secrets to be generated. policy "strong" generates a password with at least one upper, lower, digit and special character and no two identical adjacent characters (Fineract strong policy); it requires 12 <= passwordLength <= 50, ignores overridesSpecialChar, and generation (bump to regenerate) applies only to it. | <pre>map(object({<br/>    passwordLength       = optional(number, 32)<br/>    overridesSpecialChar = optional(string, "!#$%&*()-_=+[]{}<>:?")<br/>    policy               = optional(string, "random")<br/>    generation           = optional(number, 1)<br/>  }))</pre> | `{}` | no |
 
 ## Outputs
 
