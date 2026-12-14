@@ -23,3 +23,9 @@ variable "secret_reader_arns" {
   description = "List of ARNs that can read the secrets"
   default     = []
 }
+
+variable "path_prefix" {
+  type        = string
+  description = "Secret name prefix; defaults to kubernetes/<clustername>"
+  default     = null
+}

@@ -4,6 +4,7 @@
 module "secrets" {
   source      = "../"
   clustername = "example-customer-dev" # change to your EKS cluster name
+  path_prefix = null                   # optional; defaults to kubernetes/<clustername>, e.g. "ecs/example-customer-dev"
 
   secret_reader_arns = [
     "arn:aws:iam::123456789012:role/example-customer-dev-external-secrets", # change to your External Secrets operator role ARN
