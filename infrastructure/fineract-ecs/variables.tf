@@ -241,7 +241,7 @@ variable "task_role_arn" {
 }
 
 variable "task_execution_role_policy_arns" {
-  description = "Additional managed policy ARNs to attach to the ECS task execution role."
+  description = "Additional managed policy ARNs to attach to the ECS task execution role. The caller must grant this role secretsmanager:GetSecretValue on the ARNs in var.secrets (and kms:Decrypt for customer-managed KMS keys); the module does not."
   type        = map(string)
   default     = {}
 }
@@ -358,7 +358,7 @@ variable "instances" {
 }
 
 variable "secrets" {
-  description = "Secrets Manager secrets injected as container secrets, keyed by environment variable name. arn is the full secret ARN (including the random suffix); key selects a JSON key within the secret (null injects the whole secret string). Rendered as <arn>:<key>:: ."
+  description = "Secrets Manager secrets injected as container secrets, keyed by environment variable name. arn is the full secret ARN (including the random suffix); key selects a JSON key within the secret (null injects the whole secret string). Rendered as <arn>:<key>:: . The caller must grant the task execution role secretsmanager:GetSecretValue on these ARNs (and kms:Decrypt for customer-managed KMS keys), e.g. via task_execution_role_policy_arns; the module does not."
   default     = {}
   type = map(object({
     arn = string
