@@ -26,7 +26,7 @@ variables {
   fineract_tenant_db      = "fineract_tenants"
   fineract_default_tenant = "default"
   env = {
-    FINERACT_DEFAULT_MASTER_PASSWORD = "fineract"
+    FINERACT_DEFAULT_TENANTDB_MASTER_PASSWORD = "fineract"
   }
 
   instances = {
@@ -362,17 +362,65 @@ run "https_requires_cert_or_opt_out" {
   command = plan
 
   variables {
+    enable_https        = false
     acm_certificate_arn = ""
     allow_insecure_http = false
   }
 
-  expect_failures = [var.acm_certificate_arn]
+  expect_failures = [var.enable_https]
+}
+
+run "https_enabled_requires_cert" {
+  command = plan
+
+  variables {
+    enable_https        = true
+    acm_certificate_arn = null
+  }
+
+  expect_failures = [var.enable_https]
+}
+
+run "https_enabled_rejects_empty_cert" {
+  command = plan
+
+  variables {
+    enable_https        = true
+    acm_certificate_arn = ""
+  }
+
+  expect_failures = [var.enable_https]
+}
+
+run "cert_without_enable_https_rejected" {
+  command = plan
+
+  variables {
+    enable_https        = false
+    acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+  }
+
+  expect_failures = [var.enable_https]
+}
+
+run "unknown_acm_arn_plans" {
+  command = plan
+
+  module {
+    source = "./tests/unknown_acm"
+  }
+
+  assert {
+    condition     = output.listener_port == 443
+    error_message = "HTTPS listener must be planned from enable_https even when the certificate ARN is unknown."
+  }
 }
 
 run "http_only_without_cert" {
   command = plan
 
   variables {
+    enable_https        = false
     acm_certificate_arn = ""
     allow_insecure_http = true
   }
@@ -398,6 +446,7 @@ run "https_with_redirect" {
   command = plan
 
   variables {
+    enable_https        = true
     acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
     allow_insecure_http = false
   }
@@ -657,6 +706,7 @@ run "https_ssl_policy_default" {
   command = plan
 
   variables {
+    enable_https        = true
     acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
     allow_insecure_http = false
   }
@@ -671,6 +721,7 @@ run "https_ssl_policy_override" {
   command = plan
 
   variables {
+    enable_https        = true
     acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
     allow_insecure_http = false
     alb_ssl_policy      = "ELBSecurityPolicy-TLS13-1-3-2021-06"

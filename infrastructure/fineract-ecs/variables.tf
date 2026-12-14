@@ -34,19 +34,36 @@ variable "ecs_cluster_arn" {
   type        = string
 }
 
-variable "acm_certificate_arn" {
-  description = "ACM certificate ARN for the HTTPS listener. Required unless allow_insecure_http is true; when set, HTTP on port 80 redirects to HTTPS."
-  type        = string
-  default     = ""
+variable "enable_https" {
+  description = "Serve HTTPS on 443 with HTTP 80 redirecting to it. Requires acm_certificate_arn. When false, allow_insecure_http must be true. Explicit so the listener layout is known at plan even when the certificate is created in the same apply."
+  type        = bool
+  default     = false
+  nullable    = false
 
   validation {
-    condition     = var.acm_certificate_arn != "" || var.allow_insecure_http
-    error_message = "acm_certificate_arn is required. Set it to serve HTTPS, or set allow_insecure_http = true (development only) to serve plain HTTP."
+    condition     = !var.enable_https || (var.acm_certificate_arn != null && var.acm_certificate_arn != "")
+    error_message = "enable_https = true requires a non-empty acm_certificate_arn."
+  }
+
+  validation {
+    condition     = var.enable_https || var.allow_insecure_http
+    error_message = "Set enable_https = true (with acm_certificate_arn) to serve HTTPS, or set allow_insecure_http = true (development only) to serve plain HTTP."
+  }
+
+  validation {
+    condition     = var.enable_https || var.acm_certificate_arn == null || var.acm_certificate_arn == ""
+    error_message = "acm_certificate_arn is set but enable_https = false; set enable_https = true to use it."
   }
 }
 
+variable "acm_certificate_arn" {
+  description = "ACM certificate ARN for the HTTPS listener; used only when enable_https is true. May be unknown at plan time."
+  type        = string
+  default     = ""
+}
+
 variable "allow_insecure_http" {
-  description = "Allow serving plain HTTP on port 80 without an ACM certificate. Development only; production must set acm_certificate_arn."
+  description = "Allow serving plain HTTP on port 80 when enable_https is false. Development only; production must set enable_https."
   type        = bool
   default     = false
 }
@@ -64,7 +81,7 @@ variable "alb_deletion_protection" {
 }
 
 variable "alb_ssl_policy" {
-  description = "SSL policy for the HTTPS listener; only used when acm_certificate_arn is set."
+  description = "SSL policy for the HTTPS listener; only used when enable_https is true."
   type        = string
   default     = "ELBSecurityPolicy-TLS13-1-2-2021-06"
   nullable    = false

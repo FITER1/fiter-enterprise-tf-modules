@@ -138,7 +138,7 @@ module "alb" {
         port     = local.listener_port
         protocol = local.listener_protocol
       },
-      var.acm_certificate_arn != "" ? {
+      var.enable_https ? {
         certificate_arn = var.acm_certificate_arn
         ssl_policy      = var.alb_ssl_policy
       } : {},
