@@ -155,7 +155,7 @@ module "service" {
 
   load_balancer = {
     default = {
-      target_group_arn = aws_lb_target_group.this.arn
+      target_group_arn = aws_lb_listener_rule.this.action[0].target_group_arn
       container_name   = var.name
       container_port   = var.container_port
     }
