@@ -138,7 +138,10 @@ module "service" {
   launch_type   = "FARGATE"
   cpu           = var.cpu
   memory        = var.memory
-  desired_count = var.desired_count
+  desired_count = var.autoscaling_min_capacity
+
+  autoscaling_min_capacity = var.autoscaling_min_capacity
+  autoscaling_max_capacity = var.autoscaling_max_capacity
 
   subnet_ids       = var.subnet_ids
   assign_public_ip = var.assign_public_ip

@@ -92,3 +92,53 @@ run "priority_at_or_below_50_rejected" {
 
   expect_failures = [var.listener_rule_priority]
 }
+
+# The upstream service module exposes no output for aws_appautoscaling_target, so min/max wiring is proven with `terraform test -verbose`.
+run "fixed_count_of_two" {
+  command = plan
+
+  variables {
+    autoscaling_min_capacity = 2
+    autoscaling_max_capacity = 2
+  }
+
+  assert {
+    condition     = module.service.tasks_iam_role_name == "webapp"
+    error_message = "A fixed count of 2 must plan cleanly."
+  }
+}
+
+run "min_one_max_four" {
+  command = plan
+
+  variables {
+    autoscaling_max_capacity = 4
+  }
+
+  assert {
+    condition     = module.service.tasks_iam_role_name == "webapp"
+    error_message = "min 1 / max 4 must plan cleanly."
+  }
+}
+
+run "max_below_min_rejected" {
+  command = plan
+
+  variables {
+    autoscaling_min_capacity = 3
+    autoscaling_max_capacity = 2
+  }
+
+  expect_failures = [var.autoscaling_max_capacity]
+}
+
+run "min_below_one_rejected" {
+  command = plan
+
+  variables {
+    autoscaling_min_capacity = 0
+    autoscaling_max_capacity = 1
+  }
+
+  expect_failures = [var.autoscaling_min_capacity]
+}

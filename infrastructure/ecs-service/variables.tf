@@ -70,10 +70,26 @@ variable "listener_rule_priority" {
   }
 }
 
-variable "desired_count" {
-  description = "Number of tasks."
+variable "autoscaling_min_capacity" {
+  description = "Minimum task count. Also the initial desired count; the service ignores desired_count changes after create (upstream), so Application Auto Scaling owns the count within min and max."
   type        = number
   default     = 1
+
+  validation {
+    condition     = var.autoscaling_min_capacity >= 1
+    error_message = "autoscaling_min_capacity must be at least 1."
+  }
+}
+
+variable "autoscaling_max_capacity" {
+  description = "Maximum task count. Set equal to autoscaling_min_capacity for a fixed count (CPU/memory target tracking stays enabled but cannot move it)."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.autoscaling_max_capacity >= var.autoscaling_min_capacity
+    error_message = "autoscaling_max_capacity must be greater than or equal to autoscaling_min_capacity."
+  }
 }
 
 variable "cpu" {

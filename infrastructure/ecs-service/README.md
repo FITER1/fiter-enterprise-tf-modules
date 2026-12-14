@@ -155,11 +155,12 @@ module "webapp" {
 | <a name="input_alb_listener_arn"></a> [alb\_listener\_arn](#input\_alb\_listener\_arn) | ARN of the existing ALB listener the listener rule attaches to. | `string` | n/a | yes |
 | <a name="input_alb_security_group_id"></a> [alb\_security\_group\_id](#input\_alb\_security\_group\_id) | Security group ID of the ALB; the only source allowed to reach the tasks on container\_port. | `string` | n/a | yes |
 | <a name="input_assign_public_ip"></a> [assign\_public\_ip](#input\_assign\_public\_ip) | Assign a public IP to the tasks. | `bool` | `false` | no |
+| <a name="input_autoscaling_max_capacity"></a> [autoscaling\_max\_capacity](#input\_autoscaling\_max\_capacity) | Maximum task count. Set equal to autoscaling\_min\_capacity for a fixed count (CPU/memory target tracking stays enabled but cannot move it). | `number` | `1` | no |
+| <a name="input_autoscaling_min_capacity"></a> [autoscaling\_min\_capacity](#input\_autoscaling\_min\_capacity) | Minimum task count. Also the initial desired count; the service ignores desired\_count changes after create (upstream), so Application Auto Scaling owns the count within min and max. | `number` | `1` | no |
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | AWS region for the awslogs driver. | `string` | n/a | yes |
 | <a name="input_cluster_arn"></a> [cluster\_arn](#input\_cluster\_arn) | ARN of the ECS cluster to run the service on. | `string` | n/a | yes |
 | <a name="input_container_port"></a> [container\_port](#input\_container\_port) | Container port exposed to the ALB. | `number` | n/a | yes |
 | <a name="input_cpu"></a> [cpu](#input\_cpu) | Task CPU units. | `number` | `256` | no |
-| <a name="input_desired_count"></a> [desired\_count](#input\_desired\_count) | Number of tasks. | `number` | `1` | no |
 | <a name="input_environment"></a> [environment](#input\_environment) | Container environment variables. | `map(string)` | `{}` | no |
 | <a name="input_health_check_path"></a> [health\_check\_path](#input\_health\_check\_path) | Target group health check path. | `string` | `"/"` | no |
 | <a name="input_host_headers"></a> [host\_headers](#input\_host\_headers) | Optional host headers the listener rule also requires. | `list(string)` | `[]` | no |
