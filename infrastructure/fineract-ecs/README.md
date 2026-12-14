@@ -1,5 +1,4 @@
-<!-- BEGIN_TF_DOCS -->
-# fineract-ecs
+<!-- BEGIN_TF_DOCS -->\n# fineract-ecs
 
 Runs Apache Fineract on an existing ECS cluster behind an ALB, with one Fargate service per enabled instance (reader, writer, batchworker, batchmanager, migration). Bring-your-own VPC, subnets, ECS cluster, database and secrets.
 
@@ -14,7 +13,7 @@ Runs Apache Fineract on an existing ECS cluster behind an ALB, with one Fargate 
 
 | Name | Version |
 |------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.0 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.75.0 |
 
 ## Usage
 To use this module in your Terraform environment, include it in your Terraform configuration with the necessary parameters. Below is an example of how to use this module:
@@ -217,9 +216,10 @@ module "fineract_ecs" {
     FineractSecretsAccessPolicy = aws_iam_policy.fineract_secrets.arn
   }
 
-  fineract_tenant_db      = "fineract_tenants"
-  fineract_default_tenant = "fineract_defaults"
-  healthcheck_path        = "/fineract-provider/actuator/health"
+  fineract_tenant_db         = "fineract_tenants"
+  fineract_default_tenant_db = "fineract_default"
+  fineract_default_tenant    = "default"
+  healthcheck_path           = "/fineract-provider/actuator/health"
 
   instances = local.instances
   env       = local.env
@@ -286,10 +286,11 @@ module "fineract_ecs" {
 | <a name="input_enable_execute_command"></a> [enable\_execute\_command](#input\_enable\_execute\_command) | Enable ECS exec for services. | `bool` | `false` | no |
 | <a name="input_env"></a> [env](#input\_env) | Environment variables applied to every Fineract service and the migration task. | `map(any)` | n/a | yes |
 | <a name="input_fineract_default_tenant"></a> [fineract\_default\_tenant](#input\_fineract\_default\_tenant) | Identifier of the default Fineract tenant. | `string` | n/a | yes |
+| <a name="input_fineract_default_tenant_db"></a> [fineract\_default\_tenant\_db](#input\_fineract\_default\_tenant\_db) | Name of the default Fineract tenant database (FINERACT\_DEFAULT\_TENANTDB\_NAME); separate from the tenant store fineract\_tenant\_db. | `string` | `"fineract_default"` | no |
 | <a name="input_fineract_tenant_db"></a> [fineract\_tenant\_db](#input\_fineract\_tenant\_db) | Name of the Fineract tenant store database. | `string` | n/a | yes |
 | <a name="input_healthcheck_path"></a> [healthcheck\_path](#input\_healthcheck\_path) | HTTP path used by the ALB target group health checks and the default container health check. Must start with / and contain no single quote. | `string` | n/a | yes |
 | <a name="input_image"></a> [image](#input\_image) | Container image URI for Fineract. | `string` | n/a | yes |
-| <a name="input_instances"></a> [instances](#input\_instances) | Per-instance settings (reader, writer, batchworker, batchmanager, migration): enablement, replicas, CPU/memory, autoscaling and extra env. | <pre>object({<br/>    reader = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 4096)<br/>      cpu                               = optional(number, 2000)<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    writer = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 4096)<br/>      cpu                               = number<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    batchworker = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 2048)<br/>      cpu                               = number<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    batchmanager = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 4096)<br/>      cpu                               = number<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    migration = object({<br/>      enabled = bool<br/>      memory  = optional(number, 2048)<br/>      cpu     = number<br/>      env     = map(any)<br/>    })<br/>  })</pre> | n/a | yes |
+| <a name="input_instances"></a> [instances](#input\_instances) | Per-instance settings (reader, writer, batchworker, batchmanager, migration): enablement, replicas, CPU/memory, autoscaling and extra env. | <pre>object({<br/>    reader = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 4096)<br/>      cpu                               = optional(number, 2048)<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    writer = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 4096)<br/>      cpu                               = number<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    batchworker = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 2048)<br/>      cpu                               = number<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    batchmanager = object({<br/>      enabled                           = bool<br/>      replicas                          = number<br/>      memory                            = optional(number, 4096)<br/>      cpu                               = number<br/>      autoscaling_enabled               = bool<br/>      minReplicas                       = number<br/>      maxReplicas                       = number<br/>      targetCPUUtilizationPercentage    = number<br/>      targetMemoryUtilizationPercentage = number<br/>      env                               = map(any)<br/>    })<br/>    migration = object({<br/>      enabled = bool<br/>      memory  = optional(number, 2048)<br/>      cpu     = number<br/>      env     = map(any)<br/>    })<br/>  })</pre> | n/a | yes |
 | <a name="input_log_kms_key_arn"></a> [log\_kms\_key\_arn](#input\_log\_kms\_key\_arn) | Optional KMS key ARN used to encrypt the CloudWatch log group. The key policy must allow the logs service. | `string` | `null` | no |
 | <a name="input_log_retention_in_days"></a> [log\_retention\_in\_days](#input\_log\_retention\_in\_days) | CloudWatch log retention in days. | `number` | `90` | no |
 | <a name="input_name"></a> [name](#input\_name) | Base name for all resources. | `string` | n/a | yes |
@@ -320,5 +321,4 @@ module "fineract_ecs" {
 | <a name="output_service_desired_counts"></a> [service\_desired\_counts](#output\_service\_desired\_counts) | Desired counts for ECS services keyed by service name. |
 | <a name="output_target_group_arns"></a> [target\_group\_arns](#output\_target\_group\_arns) | Target group ARNs keyed by service type (reader and batch only when enabled). |
 | <a name="output_tasks_security_group_id"></a> [tasks\_security\_group\_id](#output\_tasks\_security\_group\_id) | Security group ID for ECS tasks. |
-| <a name="output_vpc_id"></a> [vpc\_id](#output\_vpc\_id) | VPC ID in use. |
-<!-- END_TF_DOCS -->
+| <a name="output_vpc_id"></a> [vpc\_id](#output\_vpc\_id) | VPC ID in use. |\n<!-- END_TF_DOCS -->

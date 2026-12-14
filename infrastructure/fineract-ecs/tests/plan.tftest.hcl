@@ -1211,7 +1211,7 @@ run "reader_zero_replicas_no_healthy_alarm" {
         env                               = {}
       }
       batchworker = {
-        enabled                           = false
+        enabled                           = true
         replicas                          = 1
         memory                            = 2048
         cpu                               = 1024
@@ -1238,12 +1238,12 @@ run "reader_zero_replicas_no_healthy_alarm" {
   }
 
   assert {
-    condition     = toset(keys(aws_cloudwatch_metric_alarm.healthy_hosts)) == toset(["writer"])
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.healthy_hosts)) == toset(["writer", "batch"])
     error_message = "Reader with zero replicas must not get a healthy-host alarm."
   }
 
   assert {
-    condition     = toset(keys(aws_cloudwatch_metric_alarm.unhealthy_hosts)) == toset(["writer", "reader"])
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.unhealthy_hosts)) == toset(["writer", "reader", "batch"])
     error_message = "Unhealthy-host alarms must still cover every enabled target group."
   }
 }
@@ -1367,4 +1367,446 @@ run "colon_in_secret_key_rejected" {
   }
 
   expect_failures = [var.secrets]
+}
+
+run "grace_period_only_with_load_balancer" {
+  command = plan
+
+  variables {
+    instances = {
+      reader = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = local.health_check_grace_period_seconds.writer == 60 && local.health_check_grace_period_seconds.reader == 60 && local.health_check_grace_period_seconds.batch_manager == 60
+    error_message = "Load-balanced services must set a health check grace period."
+  }
+
+  assert {
+    condition     = local.health_check_grace_period_seconds.batch_worker == null
+    error_message = "A batch worker not attached to the load balancer (manager enabled) must not set a grace period."
+  }
+
+  assert {
+    condition     = local.health_check_grace_period_seconds.migration == null
+    error_message = "Migration task must not set a grace period."
+  }
+}
+
+run "valid_reader_cpu_default" {
+  command = plan
+
+  variables {
+    instances = {
+      reader = {
+        enabled                           = true
+        replicas                          = 1
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = true
+        replicas                          = 1
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = false
+        replicas                          = 1
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = var.instances.reader.cpu == 2048 && var.instances.reader.memory == 4096
+    error_message = "Reader defaults must be the valid Fargate pair 2048 CPU / 4096 MiB."
+  }
+}
+
+run "invalid_fargate_cpu_rejected" {
+  command = plan
+
+  variables {
+    instances = {
+      reader = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 2000
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  expect_failures = [var.instances]
+}
+
+run "default_tenant_db_env" {
+  command = plan
+
+  assert {
+    condition     = local.db_env.FINERACT_DEFAULT_TENANTDB_NAME == "fineract_default" && endswith(local.db_env.FINERACT_HIKARI_JDBC_URL, "/fineract_tenants")
+    error_message = "Default tenant DB name must be fineract_default while the JDBC URL targets the tenant store."
+  }
+}
+
+run "default_tenant_db_override" {
+  command = plan
+
+  variables {
+    fineract_default_tenant_db = "acme_default"
+  }
+
+  assert {
+    condition     = local.db_env.FINERACT_DEFAULT_TENANTDB_NAME == "acme_default" && endswith(local.db_env.FINERACT_HIKARI_JDBC_URL, "/fineract_tenants")
+    error_message = "fineract_default_tenant_db must feed FINERACT_DEFAULT_TENANTDB_NAME only."
+  }
+}
+
+run "empty_default_tenant_db_rejected" {
+  command = plan
+
+  variables {
+    fineract_default_tenant_db = " "
+  }
+
+  expect_failures = [var.fineract_default_tenant_db]
+}
+
+run "empty_database_host_rejected" {
+  command = plan
+
+  variables {
+    database_host = " "
+  }
+
+  expect_failures = [var.database_host]
+}
+
+run "reader_without_batch_rejected" {
+  command = plan
+
+  variables {
+    instances = {
+      reader = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  expect_failures = [var.instances]
+}
+
+run "manager_without_worker_rejected" {
+  command = plan
+
+  variables {
+    instances = {
+      reader = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  expect_failures = [var.instances]
+}
+
+run "reader_with_manager_without_worker_rejected" {
+  command = plan
+
+  variables {
+    instances = {
+      reader = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = false
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  expect_failures = [var.instances]
 }

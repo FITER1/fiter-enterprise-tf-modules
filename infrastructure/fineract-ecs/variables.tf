@@ -254,6 +254,11 @@ variable "image" {
 variable "database_host" {
   description = "Database hostname."
   type        = string
+
+  validation {
+    condition     = length(trimspace(var.database_host)) > 0
+    error_message = "database_host must be a non-empty hostname."
+  }
 }
 
 variable "database_engine" {
@@ -304,7 +309,7 @@ variable "instances" {
       enabled                           = bool
       replicas                          = number
       memory                            = optional(number, 4096)
-      cpu                               = optional(number, 2000)
+      cpu                               = optional(number, 2048)
       autoscaling_enabled               = bool
       minReplicas                       = number
       maxReplicas                       = number
@@ -355,6 +360,21 @@ variable "instances" {
       env     = map(any)
     })
   })
+
+  validation {
+    condition     = alltrue([for i in values(var.instances) : contains([256, 512, 1024, 2048, 4096, 8192, 16384], i.cpu)])
+    error_message = "Each instance cpu must be a Fargate size: 256, 512, 1024, 2048, 4096, 8192 or 16384."
+  }
+
+  validation {
+    condition     = !(var.instances.reader.enabled && !var.instances.batchmanager.enabled && !var.instances.batchworker.enabled)
+    error_message = "instances.reader is enabled while batchmanager and batchworker are both disabled; scheduler and COB jobs would never run. Enable batchworker (or batchmanager and batchworker), or disable reader."
+  }
+
+  validation {
+    condition     = !(var.instances.batchmanager.enabled && !var.instances.batchworker.enabled)
+    error_message = "instances.batchmanager is enabled while batchworker is disabled; the manager only dispatches partitions, so scheduler and COB jobs would never run. Enable batchworker or disable batchmanager."
+  }
 }
 
 variable "secrets" {
@@ -389,4 +409,16 @@ variable "fineract_tenant_db" {
 variable "fineract_default_tenant" {
   description = "Identifier of the default Fineract tenant."
   type        = string
+}
+
+variable "fineract_default_tenant_db" {
+  description = "Name of the default Fineract tenant database (FINERACT_DEFAULT_TENANTDB_NAME); separate from the tenant store fineract_tenant_db."
+  type        = string
+  default     = "fineract_default"
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.fineract_default_tenant_db)) > 0
+    error_message = "fineract_default_tenant_db must be a non-empty database name."
+  }
 }

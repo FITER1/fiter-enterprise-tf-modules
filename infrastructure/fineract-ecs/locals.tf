@@ -38,7 +38,7 @@ locals {
   db_env = {
     FINERACT_DEFAULT_TENANTDB_HOSTNAME       = var.database_host
     FINERACT_DEFAULT_TENANTDB_PORT           = tostring(var.database_port)
-    FINERACT_DEFAULT_TENANTDB_NAME           = var.fineract_tenant_db
+    FINERACT_DEFAULT_TENANTDB_NAME           = var.fineract_default_tenant_db
     FINERACT_DEFAULT_TENANTDB_IDENTIFIER     = var.fineract_default_tenant
     FINERACT_HIKARI_DRIVER_SOURCE_CLASS_NAME = local.database_driver_class
     DRIVERCLASS_NAME                         = local.database_driver_class
@@ -231,4 +231,6 @@ locals {
       autoscaling_memory  = 90
     }
   }
+
+  health_check_grace_period_seconds = { for key, svc in local.services : key => svc.attach_lb ? 60 : null }
 }

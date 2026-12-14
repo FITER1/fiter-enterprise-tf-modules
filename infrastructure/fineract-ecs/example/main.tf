@@ -195,9 +195,10 @@ module "fineract_ecs" {
     FineractSecretsAccessPolicy = aws_iam_policy.fineract_secrets.arn
   }
 
-  fineract_tenant_db      = "fineract_tenants"
-  fineract_default_tenant = "fineract_defaults"
-  healthcheck_path        = "/fineract-provider/actuator/health"
+  fineract_tenant_db         = "fineract_tenants"
+  fineract_default_tenant_db = "fineract_default"
+  fineract_default_tenant    = "default"
+  healthcheck_path           = "/fineract-provider/actuator/health"
 
   instances = local.instances
   env       = local.env

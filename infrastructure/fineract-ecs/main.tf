@@ -256,7 +256,7 @@ module "ecs_services" {
   create_tasks_iam_role = var.create_task_role
   tasks_iam_role_arn    = var.create_task_role ? null : var.task_role_arn
 
-  health_check_grace_period_seconds = each.value.healthcheck_on ? 60 : null
+  health_check_grace_period_seconds = local.health_check_grace_period_seconds[each.key]
 
   load_balancer = each.value.attach_lb ? {
     default = {
