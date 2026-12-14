@@ -68,7 +68,7 @@ module "secrets" {
 |------|-------------|------|---------|:--------:|
 | <a name="input_clustername"></a> [clustername](#input\_clustername) | Name of Kubernetes Cluster | `string` | n/a | yes |
 | <a name="input_common_tags"></a> [common\_tags](#input\_common\_tags) | Common tags to be applied to all resources | `map(any)` | `{}` | no |
-| <a name="input_path_prefix"></a> [path\_prefix](#input\_path\_prefix) | Secret name prefix; defaults to kubernetes/<clustername> | `string` | `null` | no |
+| <a name="input_path_prefix"></a> [path\_prefix](#input\_path\_prefix) | Secret name prefix, without leading or trailing slash. Defaults to kubernetes/<clustername> when null. | `string` | `null` | no |
 | <a name="input_secret_reader_arns"></a> [secret\_reader\_arns](#input\_secret\_reader\_arns) | List of ARNs that can read the secrets | `list(string)` | `[]` | no |
 | <a name="input_secrets"></a> [secrets](#input\_secrets) | Secrets to be generated | <pre>map(object({<br/>    passwordLength       = optional(number, 32)<br/>    overridesSpecialChar = optional(string, "!#$%&*()-_=+[]{}<>:?")<br/>  }))</pre> | `{}` | no |
 

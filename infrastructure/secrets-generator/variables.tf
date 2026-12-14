@@ -26,6 +26,11 @@ variable "secret_reader_arns" {
 
 variable "path_prefix" {
   type        = string
-  description = "Secret name prefix; defaults to kubernetes/<clustername>"
+  description = "Secret name prefix, without leading or trailing slash. Defaults to kubernetes/<clustername> when null."
   default     = null
+
+  validation {
+    condition     = var.path_prefix == null ? true : (length(var.path_prefix) > 0 && !startswith(var.path_prefix, "/") && !endswith(var.path_prefix, "/"))
+    error_message = "path_prefix must be null or a non-empty string that does not start or end with \"/\"."
+  }
 }
