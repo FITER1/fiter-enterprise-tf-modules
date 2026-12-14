@@ -12,12 +12,14 @@ The module will output the generated secrets which can be used in other parts of
 |------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.5 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
+| <a name="requirement_random"></a> [random](#requirement\_random) | >= 3.7 |
 
 ## Providers
 
 | Name | Version |
 |------|---------|
 | <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.0 |
+| <a name="provider_random"></a> [random](#provider\_random) | >= 3.7 |
 
 ## Usage
 To use this module in your Terraform environment, include it in your Terraform configuration with the necessary parameters. Below is an example of how to use this module:
@@ -41,6 +43,11 @@ module "secrets" {
       overridesSpecialChar = "!#$%&*()-_=+[]{}<>:?" # special chars to include; omit to use the default set
     }
     app_secret = {} # uses default length (32) and default special chars
+    admin_password = {
+      policy         = "strong" # upper+lower+digit+special, no adjacent repeats; ignores overridesSpecialChar
+      passwordLength = 24       # 12-50 for strong
+      generation     = 1        # bump to regenerate
+    }
   }
 
   common_tags = {
@@ -60,6 +67,8 @@ module "secrets" {
 
 | Name | Type |
 |------|------|
+| [random_string.strong_lower_special](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/string) | resource |
+| [random_string.strong_upper_digit](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/string) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 
 ## Inputs

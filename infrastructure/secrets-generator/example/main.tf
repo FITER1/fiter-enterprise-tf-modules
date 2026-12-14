@@ -16,6 +16,11 @@ module "secrets" {
       overridesSpecialChar = "!#$%&*()-_=+[]{}<>:?" # special chars to include; omit to use the default set
     }
     app_secret = {} # uses default length (32) and default special chars
+    admin_password = {
+      policy         = "strong" # upper+lower+digit+special, no adjacent repeats; ignores overridesSpecialChar
+      passwordLength = 24       # 12-50 for strong
+      generation     = 1        # bump to regenerate
+    }
   }
 
   common_tags = {
