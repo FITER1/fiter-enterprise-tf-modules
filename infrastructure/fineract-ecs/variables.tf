@@ -426,7 +426,7 @@ variable "secrets" {
 
   validation {
     condition     = alltrue([for s in values(var.secrets) : can(regex("^arn:aws[a-z-]*:secretsmanager:", s.arn))])
-    error_message = "Each secrets entry must have a full Secrets Manager secret ARN (arn:aws:secretsmanager:...)."
+    error_message = "Each secrets entry must have a full Secrets Manager secret ARN including the 6-character suffix."
   }
 
   validation {
@@ -468,8 +468,8 @@ variable "admin_password_secret_arn" {
   default     = null
 
   validation {
-    condition     = var.admin_password_secret_arn == null || can(regex("^arn:aws[a-z-]*:secretsmanager:", var.admin_password_secret_arn))
-    error_message = "admin_password_secret_arn must be null or a full Secrets Manager secret ARN (arn:aws:secretsmanager:...)."
+    condition     = var.admin_password_secret_arn == null || can(regex("^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+-[A-Za-z0-9]{6}$", var.admin_password_secret_arn))
+    error_message = "admin_password_secret_arn must be null or a full Secrets Manager secret ARN including the 6-character suffix."
   }
 }
 
@@ -479,8 +479,8 @@ variable "admin_password_previous_secret_arn" {
   default     = null
 
   validation {
-    condition     = var.admin_password_previous_secret_arn == null || can(regex("^arn:aws[a-z-]*:secretsmanager:", var.admin_password_previous_secret_arn))
-    error_message = "admin_password_previous_secret_arn must be null or a full Secrets Manager secret ARN (arn:aws:secretsmanager:...)."
+    condition     = var.admin_password_previous_secret_arn == null || can(regex("^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+-[A-Za-z0-9]{6}$", var.admin_password_previous_secret_arn))
+    error_message = "admin_password_previous_secret_arn must be null or a full Secrets Manager secret ARN including the 6-character suffix."
   }
 }
 

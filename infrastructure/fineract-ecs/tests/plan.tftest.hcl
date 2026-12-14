@@ -2081,3 +2081,24 @@ run "admin_password_secret_arn_invalid_rejected" {
 
   expect_failures = [var.admin_password_secret_arn]
 }
+
+run "admin_password_secret_arn_without_suffix_rejected" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos"
+  }
+
+  expect_failures = [var.admin_password_secret_arn]
+}
+
+run "admin_password_previous_secret_arn_without_suffix_rejected" {
+  command = plan
+
+  variables {
+    admin_password_secret_arn          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+    admin_password_previous_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-old"
+  }
+
+  expect_failures = [var.admin_password_previous_secret_arn]
+}
