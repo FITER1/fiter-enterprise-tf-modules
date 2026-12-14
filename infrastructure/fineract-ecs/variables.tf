@@ -1,6 +1,17 @@
 variable "name" {
-  description = "Base name for all resources."
+  description = "Base name for all resources (max 50 characters)."
   type        = string
+}
+
+variable "alb_name" {
+  description = "ALB name (max 32 characters). Defaults to `name`."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = length(coalesce(var.alb_name, var.name)) <= 32
+    error_message = "The effective ALB name (alb_name, or name when unset) must be at most 32 characters; set alb_name to a shorter value."
+  }
 }
 
 variable "aws_region" {

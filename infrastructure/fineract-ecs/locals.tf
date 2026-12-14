@@ -152,7 +152,10 @@ locals {
   listener_rule_priority = {
     batch_jobs = 5
     reader_get = 15
+    writer     = 50
   }
+
+  fineract_path_patterns = ["/fineract-provider", "/fineract-provider/*"]
 
   services = {
     writer = {
