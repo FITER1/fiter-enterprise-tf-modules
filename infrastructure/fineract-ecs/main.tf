@@ -1,0 +1,397 @@
+/**
+ * # fineract-ecs
+ *
+ * Runs Apache Fineract on an existing ECS cluster behind an ALB, with one Fargate service per enabled instance (reader, writer, batchworker, batchmanager, migration). Bring-your-own VPC, subnets, ECS cluster, database and secrets.
+ */
+
+module "alb_sg" {
+  source  = "terraform-aws-modules/security-group/aws"
+  version = "5.3.1"
+
+  name        = "${var.name}-alb"
+  description = "ALB security group for Fineract"
+  vpc_id      = var.vpc_id
+
+  ingress_rules       = local.alb_ingress_rules
+  ingress_cidr_blocks = ["0.0.0.0/0"]
+
+  egress_rules = ["all-all"]
+
+  tags = local.tags
+}
+
+module "tasks_sg" {
+  source  = "terraform-aws-modules/security-group/aws"
+  version = "5.3.1"
+
+  name        = "${var.name}-tasks"
+  description = "Task security group for Fineract"
+  vpc_id      = var.vpc_id
+
+  ingress_with_source_security_group_id = [
+    {
+      from_port                = var.container_port
+      to_port                  = var.container_port
+      protocol                 = "tcp"
+      source_security_group_id = module.alb_sg.security_group_id
+      description              = "Allow ALB traffic"
+    }
+  ]
+
+  ingress_with_self = [
+    {
+      from_port   = var.container_port
+      to_port     = var.container_port
+      protocol    = "tcp"
+      description = "Allow inter-service traffic"
+    }
+  ]
+
+  egress_rules = ["all-all"]
+
+  tags = local.tags
+}
+
+module "alb" {
+  source  = "terraform-aws-modules/alb/aws"
+  version = "10.5.0"
+
+  name               = var.name
+  load_balancer_type = "application"
+  vpc_id             = var.vpc_id
+  subnets            = var.public_subnet_ids
+
+  create_security_group = false
+  security_groups       = [module.alb_sg.security_group_id]
+  internal              = var.alb_internal
+
+  enable_deletion_protection = var.alb_deletion_protection
+
+  access_logs = var.alb_access_logs_bucket != null ? {
+    bucket = var.alb_access_logs_bucket
+    prefix = var.alb_access_logs_prefix
+  } : null
+
+  associate_web_acl = var.associate_waf
+  web_acl_arn       = var.waf_web_acl_arn
+
+  target_groups = merge(
+    {
+      writer = {
+        name_prefix       = "wr"
+        backend_protocol  = "HTTP"
+        backend_port      = var.container_port
+        target_type       = "ip"
+        create_attachment = false
+        health_check = {
+          enabled             = true
+          path                = var.healthcheck_path
+          matcher             = "200-399"
+          interval            = 60
+          timeout             = 5
+          healthy_threshold   = 2
+          unhealthy_threshold = 5
+        }
+      }
+    },
+    local.reader_enabled ? {
+      reader = {
+        name_prefix       = "rd"
+        backend_protocol  = "HTTP"
+        backend_port      = var.container_port
+        target_type       = "ip"
+        create_attachment = false
+        health_check = {
+          enabled             = true
+          path                = var.healthcheck_path
+          matcher             = "200-399"
+          interval            = 60
+          timeout             = 5
+          healthy_threshold   = 2
+          unhealthy_threshold = 2
+        }
+      }
+    } : {},
+    local.job_enabled ? {
+      batch = {
+        name_prefix       = "bt"
+        backend_protocol  = "HTTP"
+        backend_port      = var.container_port
+        target_type       = "ip"
+        create_attachment = false
+        health_check = {
+          enabled             = true
+          path                = var.healthcheck_path
+          matcher             = "200-399"
+          interval            = 60
+          timeout             = 5
+          healthy_threshold   = 2
+          unhealthy_threshold = 2
+        }
+      }
+    } : {}
+  )
+
+  listeners = merge(local.http_redirect_listener, {
+    main = merge(
+      {
+        port     = local.listener_port
+        protocol = local.listener_protocol
+      },
+      var.acm_certificate_arn != "" ? {
+        certificate_arn = var.acm_certificate_arn
+        ssl_policy      = var.alb_ssl_policy
+      } : {},
+      {
+        forward = {
+          target_group_key = "writer"
+        }
+        rules = merge(
+          {},
+          local.reader_enabled ? {
+            reader_get = {
+              priority = local.listener_rule_priority.reader_get
+              actions = [
+                {
+                  forward = {
+                    target_group_key = "reader"
+                  }
+                }
+              ]
+              conditions = [
+                {
+                  http_request_method = {
+                    values = ["GET", "HEAD"]
+                  }
+                }
+              ]
+            }
+          } : {},
+          local.job_enabled ? {
+            batch_jobs = {
+              priority = local.listener_rule_priority.batch_jobs
+              actions = [
+                {
+                  forward = {
+                    target_group_key = "batch"
+                  }
+                }
+              ]
+              conditions = [
+                {
+                  path_pattern = {
+                    values = ["/fineract-provider/api/v1/jobs*"]
+                  }
+                }
+              ]
+            }
+          } : {}
+        )
+      }
+    )
+  })
+
+  tags = local.tags
+}
+
+resource "aws_cloudwatch_log_group" "fineract" {
+  name              = "/ecs/${var.name}"
+  retention_in_days = var.log_retention_in_days
+  kms_key_id        = var.log_kms_key_arn
+  tags              = local.tags
+}
+
+module "task_exec_role" {
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role"
+  version = "6.0.1"
+
+  name = "${var.name}-ecs-task-exec"
+
+  trust_policy_permissions = {
+    ECSAssumeRole = {
+      actions = ["sts:AssumeRole"]
+      principals = [
+        {
+          type        = "Service"
+          identifiers = ["ecs-tasks.amazonaws.com"]
+        }
+      ]
+    }
+  }
+
+  policies = merge(
+    {
+      AmazonECSTaskExecutionRolePolicy = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+    },
+    var.task_execution_role_policy_arns
+  )
+
+  tags = local.tags
+}
+
+module "ecs_services" {
+  source  = "terraform-aws-modules/ecs/aws//modules/service"
+  version = "6.9.0"
+
+  for_each = { for service, config in local.services : service => config if config.enabled && service != "migration" }
+
+  name        = "${var.name}-${each.key}"
+  cluster_arn = var.ecs_cluster_arn
+
+  launch_type   = "FARGATE"
+  cpu           = each.value.cpu
+  memory        = each.value.memory
+  desired_count = each.value.desired_count
+
+  subnet_ids         = var.private_subnet_ids
+  security_group_ids = [module.tasks_sg.security_group_id]
+  assign_public_ip   = var.assign_public_ip
+
+  # All services (and the migration task) share one execution role.
+  create_task_exec_iam_role = false
+  task_exec_iam_role_arn    = module.task_exec_role.arn
+
+  enable_execute_command = var.enable_execute_command
+
+  create_tasks_iam_role = var.create_task_role
+  tasks_iam_role_arn    = var.create_task_role ? null : var.task_role_arn
+
+  health_check_grace_period_seconds = local.health_check_grace_period_seconds[each.key]
+
+  load_balancer = each.value.attach_lb ? {
+    default = {
+      target_group_arn = module.alb.target_groups[each.value.target_group].arn
+      container_name   = local.container_name
+      container_port   = var.container_port
+    }
+  } : {}
+
+  enable_autoscaling       = each.value.autoscaling_enabled
+  autoscaling_min_capacity = each.value.autoscaling_min
+  autoscaling_max_capacity = each.value.autoscaling_max
+  autoscaling_policies = each.value.autoscaling_enabled ? {
+    cpu = {
+      policy_type = "TargetTrackingScaling"
+      target_tracking_scaling_policy_configuration = {
+        predefined_metric_specification = {
+          predefined_metric_type = "ECSServiceAverageCPUUtilization"
+        }
+        target_value       = each.value.autoscaling_cpu
+        scale_in_cooldown  = 300
+        scale_out_cooldown = 300
+      }
+    }
+    memory = {
+      policy_type = "TargetTrackingScaling"
+      target_tracking_scaling_policy_configuration = {
+        predefined_metric_specification = {
+          predefined_metric_type = "ECSServiceAverageMemoryUtilization"
+        }
+        target_value       = each.value.autoscaling_memory
+        scale_in_cooldown  = 300
+        scale_out_cooldown = 300
+      }
+    }
+  } : {}
+
+  container_definitions = {
+    "${each.key}" = merge(module.ecs_container_definition[each.key].container_definition, {
+      create_cloudwatch_log_group = false # the service submodule would otherwise create /aws/ecs/<name>/fineract
+    })
+  }
+
+  tags = local.tags
+}
+
+module "ecs_container_definition" {
+  source  = "terraform-aws-modules/ecs/aws//modules/container-definition"
+  version = "6.9.0"
+
+  for_each = { for service, config in local.services : service => config if config.enabled }
+
+  name  = "fineract"
+  image = var.image
+
+  # Logs go to aws_cloudwatch_log_group.fineract; the submodule would otherwise
+  # create a /aws/ecs/fineract group per instance.
+  create_cloudwatch_log_group = false
+
+  portMappings = [
+    {
+      name          = "http"
+      containerPort = var.container_port
+      hostPort      = var.container_port
+      protocol      = "tcp"
+    }
+  ]
+
+  environment = [
+    for key, value in each.value.env : {
+      name  = key
+      value = value
+    }
+  ]
+
+  secrets = [
+    for name, secret in var.secrets : {
+      name      = name
+      valueFrom = secret.key != null ? "${secret.arn}:${secret.key}::" : secret.arn
+    }
+  ]
+  readonlyRootFilesystem = false
+  logConfiguration = {
+    logDriver = "awslogs"
+    options = {
+      awslogs-group         = aws_cloudwatch_log_group.fineract.name
+      awslogs-region        = var.aws_region
+      awslogs-stream-prefix = each.key
+    }
+  }
+
+  healthCheck = each.value.healthcheck_on ? {
+    command     = local.container_healthcheck_command
+    interval    = 60
+    timeout     = 5
+    retries     = 6
+    startPeriod = 60
+  } : null
+}
+
+# One-off migration task (Liquibase only). Not an ECS service: run it with
+# `aws ecs run-task` (see output.migration_run_command) before rolling out services.
+resource "aws_ecs_task_definition" "migration" {
+  count = local.migration_enabled ? 1 : 0
+
+  family                   = "${var.name}-migration"
+  cpu                      = var.instances.migration.cpu
+  memory                   = var.instances.migration.memory
+  network_mode             = "awsvpc"
+  requires_compatibilities = ["FARGATE"]
+  execution_role_arn       = module.task_exec_role.arn
+  task_role_arn            = var.create_task_role ? null : var.task_role_arn
+
+  container_definitions = jsonencode([module.ecs_container_definition["migration"].container_definition])
+
+  tags = local.tags
+}
+
+resource "aws_iam_role_policy" "caller_task_role_exec" {
+  count = !var.create_task_role && var.enable_execute_command ? 1 : 0
+
+  name = "${var.name}-ecs-exec"
+  role = element(split("/", var.task_role_arn), length(split("/", var.task_role_arn)) - 1)
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "ssmmessages:CreateControlChannel",
+        "ssmmessages:CreateDataChannel",
+        "ssmmessages:OpenControlChannel",
+        "ssmmessages:OpenDataChannel",
+      ]
+      Resource = "*"
+    }]
+  })
+}

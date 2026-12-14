@@ -20,7 +20,7 @@ module "secrets_manager" {
   version  = "~> 2.0"
 
   # Secret
-  name                    = "kubernetes/${var.clustername}/${each.key}"
+  name                    = "${coalesce(var.path_prefix, "kubernetes/${var.clustername}")}/${each.key}"
   description             = "Generated ${each.key} Secret"
   recovery_window_in_days = 7
 

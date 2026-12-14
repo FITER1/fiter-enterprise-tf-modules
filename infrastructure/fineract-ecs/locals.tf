@@ -1,0 +1,236 @@
+locals {
+  tags = merge(
+    var.tags,
+    {
+      Name = var.name
+    }
+  )
+
+  listener_protocol = var.acm_certificate_arn != "" ? "HTTPS" : "HTTP"
+  listener_port     = var.acm_certificate_arn != "" ? 443 : 80
+
+  # With a certificate port 80 only redirects to HTTPS; without one it serves
+  # the application. Either way port 80 is open on the ALB.
+  alb_ingress_rules = var.acm_certificate_arn != "" ? ["http-80-tcp", "https-443-tcp"] : ["http-80-tcp"]
+
+  http_redirect_listener = var.acm_certificate_arn != "" ? {
+    http_redirect = {
+      port     = 80
+      protocol = "HTTP"
+      redirect = {
+        port        = "443"
+        protocol    = "HTTPS"
+        status_code = "HTTP_301"
+      }
+    }
+  } : {}
+
+  container_name = "fineract"
+
+  common_env = { for key, value in var.env : key => tostring(value) }
+
+  database_driver_class = {
+    mysql      = "com.mysql.cj.jdbc.Driver"
+    postgresql = "org.postgresql.Driver"
+    mariadb    = "org.mariadb.jdbc.Driver"
+  }[var.database_engine]
+
+  db_env = {
+    FINERACT_DEFAULT_TENANTDB_HOSTNAME       = var.database_host
+    FINERACT_DEFAULT_TENANTDB_PORT           = tostring(var.database_port)
+    FINERACT_DEFAULT_TENANTDB_NAME           = var.fineract_default_tenant_db
+    FINERACT_DEFAULT_TENANTDB_IDENTIFIER     = var.fineract_default_tenant
+    FINERACT_HIKARI_DRIVER_SOURCE_CLASS_NAME = local.database_driver_class
+    DRIVERCLASS_NAME                         = local.database_driver_class
+    FINERACT_HIKARI_JDBC_URL                 = var.database_host != "" ? "jdbc:${var.database_engine}://${var.database_host}:${var.database_port}/${var.fineract_tenant_db}" : ""
+  }
+
+  reader_enabled        = var.instances.reader.enabled
+  batch_manager_enabled = var.instances.batchmanager.enabled
+  batch_worker_enabled  = var.instances.batchworker.enabled
+  migration_enabled     = var.instances.migration.enabled
+  job_enabled           = local.batch_manager_enabled || local.batch_worker_enabled
+
+  all_other_instances_disabled = !local.reader_enabled && !local.batch_manager_enabled && !local.batch_worker_enabled
+
+  mode_env_writer = {
+    FINERACT_MODE_READ_ENABLED          = "true"
+    FINERACT_MODE_WRITE_ENABLED         = "true"
+    FINERACT_MODE_BATCH_WORKER_ENABLED  = "false"
+    FINERACT_MODE_BATCH_MANAGER_ENABLED = "false"
+  }
+
+  mode_env_writer_all = {
+    FINERACT_MODE_READ_ENABLED          = "true"
+    FINERACT_MODE_WRITE_ENABLED         = "true"
+    FINERACT_MODE_BATCH_WORKER_ENABLED  = "true"
+    FINERACT_MODE_BATCH_MANAGER_ENABLED = "true"
+  }
+
+  mode_env_reader = {
+    FINERACT_MODE_READ_ENABLED          = "true"
+    FINERACT_MODE_WRITE_ENABLED         = "false"
+    FINERACT_MODE_BATCH_WORKER_ENABLED  = "false"
+    FINERACT_MODE_BATCH_MANAGER_ENABLED = "false"
+  }
+
+  mode_env_batch_manager = {
+    FINERACT_MODE_READ_ENABLED          = "false"
+    FINERACT_MODE_WRITE_ENABLED         = "false"
+    FINERACT_MODE_BATCH_WORKER_ENABLED  = "false"
+    FINERACT_MODE_BATCH_MANAGER_ENABLED = "true"
+  }
+
+  mode_env_batch_worker = {
+    FINERACT_MODE_READ_ENABLED          = "false"
+    FINERACT_MODE_WRITE_ENABLED         = "false"
+    FINERACT_MODE_BATCH_WORKER_ENABLED  = "true"
+    FINERACT_MODE_BATCH_MANAGER_ENABLED = local.batch_manager_enabled ? "false" : "true"
+  }
+
+  writer_mode_env          = local.all_other_instances_disabled ? local.mode_env_writer_all : local.mode_env_writer
+  writer_liquibase_enabled = local.migration_enabled ? "false" : "true"
+
+  env_writer = merge(
+    local.common_env,
+    local.db_env,
+    { for key, value in var.instances.writer.env : key => tostring(value) },
+    local.writer_mode_env,
+    { FINERACT_LIQUIBASE_ENABLED = local.writer_liquibase_enabled }
+  )
+
+  env_reader = merge(
+    local.common_env,
+    local.db_env,
+    { for key, value in var.instances.reader.env : key => tostring(value) },
+    local.mode_env_reader,
+    { FINERACT_LIQUIBASE_ENABLED = "false" }
+  )
+
+  env_batch_manager = merge(
+    local.common_env,
+    local.db_env,
+    { for key, value in var.instances.batchmanager.env : key => tostring(value) },
+    local.mode_env_batch_manager,
+    { FINERACT_LIQUIBASE_ENABLED = "false" }
+  )
+
+  env_batch_worker = merge(
+    local.common_env,
+    local.db_env,
+    { for key, value in var.instances.batchworker.env : key => tostring(value) },
+    local.mode_env_batch_worker,
+    { FINERACT_LIQUIBASE_ENABLED = "false" }
+  )
+
+  env_migration = merge(
+    local.common_env,
+    local.db_env,
+    { for key, value in var.instances.migration.env : key => tostring(value) },
+    {
+      SPRING_PROFILES_ACTIVE     = "liquibase-only"
+      FINERACT_LIQUIBASE_ENABLED = "true"
+    }
+  )
+
+
+  desired_count_writer        = max(1, var.instances.writer.replicas)
+  desired_count_reader        = local.reader_enabled ? var.instances.reader.replicas : 0
+  desired_count_batch_manager = local.batch_manager_enabled ? 1 : 0
+  desired_count_batch_worker  = local.batch_worker_enabled ? (local.batch_manager_enabled ? var.instances.batchworker.replicas : 1) : 0
+  desired_count_migration     = local.migration_enabled ? 1 : 0
+
+  worker_autoscaling_enabled = local.batch_worker_enabled && local.batch_manager_enabled && var.instances.batchworker.autoscaling_enabled
+
+  container_healthcheck_command = coalesce(
+    var.container_healthcheck_command,
+    ["CMD-SHELL", "wget -q -O /dev/null 'http://localhost:${var.container_port}${var.healthcheck_path}' || exit 1"]
+  )
+
+  # Lower number is evaluated first: /jobs* must precede the reader GET/HEAD rule.
+  # Neither value reuses the pre-swap 10/20, so in-place priority updates can't hit PriorityInUse.
+  listener_rule_priority = {
+    batch_jobs = 5
+    reader_get = 15
+  }
+
+  services = {
+    writer = {
+      enabled             = true
+      desired_count       = local.desired_count_writer
+      cpu                 = var.instances.writer.cpu
+      memory              = var.instances.writer.memory
+      env                 = local.env_writer
+      attach_lb           = true
+      target_group        = "writer"
+      healthcheck_on      = true
+      autoscaling_enabled = var.instances.writer.autoscaling_enabled
+      autoscaling_min     = var.instances.writer.minReplicas
+      autoscaling_max     = var.instances.writer.maxReplicas
+      autoscaling_cpu     = var.instances.writer.targetCPUUtilizationPercentage
+      autoscaling_memory  = var.instances.writer.targetMemoryUtilizationPercentage
+    }
+    reader = {
+      enabled             = local.reader_enabled
+      desired_count       = local.desired_count_reader
+      cpu                 = var.instances.reader.cpu
+      memory              = var.instances.reader.memory
+      env                 = local.env_reader
+      attach_lb           = local.reader_enabled
+      target_group        = "reader"
+      healthcheck_on      = true
+      autoscaling_enabled = local.reader_enabled && var.instances.reader.autoscaling_enabled
+      autoscaling_min     = var.instances.reader.minReplicas
+      autoscaling_max     = var.instances.reader.maxReplicas
+      autoscaling_cpu     = var.instances.reader.targetCPUUtilizationPercentage
+      autoscaling_memory  = var.instances.reader.targetMemoryUtilizationPercentage
+    }
+    batch_manager = {
+      enabled             = local.batch_manager_enabled
+      desired_count       = local.desired_count_batch_manager
+      cpu                 = var.instances.batchmanager.cpu
+      memory              = var.instances.batchmanager.memory
+      env                 = local.env_batch_manager
+      attach_lb           = local.batch_manager_enabled
+      target_group        = "batch"
+      healthcheck_on      = true
+      autoscaling_enabled = false
+      autoscaling_min     = 1
+      autoscaling_max     = 1
+      autoscaling_cpu     = 90
+      autoscaling_memory  = 90
+    }
+    batch_worker = {
+      enabled             = local.batch_worker_enabled
+      desired_count       = local.desired_count_batch_worker
+      cpu                 = var.instances.batchworker.cpu
+      memory              = var.instances.batchworker.memory
+      env                 = local.env_batch_worker
+      attach_lb           = local.batch_worker_enabled && !local.batch_manager_enabled
+      target_group        = local.batch_manager_enabled ? null : "batch"
+      healthcheck_on      = true
+      autoscaling_enabled = local.worker_autoscaling_enabled
+      autoscaling_min     = var.instances.batchworker.minReplicas
+      autoscaling_max     = var.instances.batchworker.maxReplicas
+      autoscaling_cpu     = var.instances.batchworker.targetCPUUtilizationPercentage
+      autoscaling_memory  = var.instances.batchworker.targetMemoryUtilizationPercentage
+    }
+    migration = {
+      enabled             = local.migration_enabled
+      desired_count       = local.desired_count_migration
+      cpu                 = var.instances.migration.cpu
+      memory              = var.instances.migration.memory
+      env                 = local.env_migration
+      attach_lb           = false
+      target_group        = null
+      healthcheck_on      = false
+      autoscaling_enabled = false
+      autoscaling_min     = 1
+      autoscaling_max     = 1
+      autoscaling_cpu     = 90
+      autoscaling_memory  = 90
+    }
+  }
+
+  health_check_grace_period_seconds = { for key, svc in local.services : key => svc.attach_lb ? 60 : null }
+}
