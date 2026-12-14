@@ -6,14 +6,14 @@ locals {
     }
   )
 
-  listener_protocol = var.acm_certificate_arn != "" ? "HTTPS" : "HTTP"
-  listener_port     = var.acm_certificate_arn != "" ? 443 : 80
+  listener_protocol = var.enable_https ? "HTTPS" : "HTTP"
+  listener_port     = var.enable_https ? 443 : 80
 
   # With a certificate port 80 only redirects to HTTPS; without one it serves
   # the application. Either way port 80 is open on the ALB.
-  alb_ingress_rules = var.acm_certificate_arn != "" ? ["http-80-tcp", "https-443-tcp"] : ["http-80-tcp"]
+  alb_ingress_rules = var.enable_https ? ["http-80-tcp", "https-443-tcp"] : ["http-80-tcp"]
 
-  http_redirect_listener = var.acm_certificate_arn != "" ? {
+  http_redirect_listener = var.enable_https ? {
     http_redirect = {
       port     = 80
       protocol = "HTTP"

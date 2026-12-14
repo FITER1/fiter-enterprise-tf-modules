@@ -208,6 +208,7 @@ module "fineract_ecs" {
   private_subnet_ids = data.aws_subnets.private.ids
   ecs_cluster_arn    = module.ecs_cluster.cluster_arn
 
+  enable_https        = true
   acm_certificate_arn = local.acm_certificate_arn
   image               = local.image
   database_host       = local.database_host
@@ -225,11 +226,11 @@ module "fineract_ecs" {
   instances = local.instances
   env       = local.env
   secrets = {
-    FINERACT_DEFAULT_MASTER_PASSWORD = { arn = data.aws_secretsmanager_secret.master_password.arn, key = local.master_password_secret_key }
-    FINERACT_HIKARI_USERNAME         = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "username" }
-    FINERACT_HIKARI_PASSWORD         = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "password" }
-    FINERACT_DEFAULT_TENANTDB_UID    = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "username" }
-    FINERACT_DEFAULT_TENANTDB_PWD    = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "password" }
+    FINERACT_DEFAULT_TENANTDB_MASTER_PASSWORD = { arn = data.aws_secretsmanager_secret.master_password.arn, key = local.master_password_secret_key }
+    FINERACT_HIKARI_USERNAME                  = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "username" }
+    FINERACT_HIKARI_PASSWORD                  = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "password" }
+    FINERACT_DEFAULT_TENANTDB_UID             = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "username" }
+    FINERACT_DEFAULT_TENANTDB_PWD             = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "password" }
   }
 }
 ```
@@ -261,7 +262,7 @@ module "fineract_ecs" {
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_acm_certificate_arn"></a> [acm\_certificate\_arn](#input\_acm\_certificate\_arn) | ACM certificate ARN for the HTTPS listener. Required unless allow\_insecure\_http is true; when set, HTTP on port 80 redirects to HTTPS. | `string` | `""` | no |
+| <a name="input_acm_certificate_arn"></a> [acm\_certificate\_arn](#input\_acm\_certificate\_arn) | ACM certificate ARN for the HTTPS listener; used only when enable\_https is true. May be unknown at plan time. | `string` | `""` | no |
 | <a name="input_alarm_5xx_datapoints_to_alarm"></a> [alarm\_5xx\_datapoints\_to\_alarm](#input\_alarm\_5xx\_datapoints\_to\_alarm) | Number of 60-second periods, out of alarm\_evaluation\_periods, that must breach for the 5xx alarms to fire (M of N). Capped at alarm\_evaluation\_periods. | `number` | `3` | no |
 | <a name="input_alarm_actions"></a> [alarm\_actions](#input\_alarm\_actions) | ARNs notified (for example SNS topics) when a CloudWatch alarm fires. When empty, no alarms are created. | `list(string)` | `[]` | no |
 | <a name="input_alarm_alb_5xx_threshold"></a> [alarm\_alb\_5xx\_threshold](#input\_alarm\_alb\_5xx\_threshold) | 5xx responses per 60-second period above which each 5xx alarm fires; applied separately to the ELB-generated and the target 5xx alarms, not summed. | `number` | `10` | no |
@@ -272,8 +273,8 @@ module "fineract_ecs" {
 | <a name="input_alb_access_logs_prefix"></a> [alb\_access\_logs\_prefix](#input\_alb\_access\_logs\_prefix) | Optional S3 key prefix for ALB access logs; only used when alb\_access\_logs\_bucket is set. | `string` | `null` | no |
 | <a name="input_alb_deletion_protection"></a> [alb\_deletion\_protection](#input\_alb\_deletion\_protection) | Enable deletion protection on the ALB. | `bool` | `true` | no |
 | <a name="input_alb_internal"></a> [alb\_internal](#input\_alb\_internal) | Whether the ALB is internal. | `bool` | `false` | no |
-| <a name="input_alb_ssl_policy"></a> [alb\_ssl\_policy](#input\_alb\_ssl\_policy) | SSL policy for the HTTPS listener; only used when acm\_certificate\_arn is set. | `string` | `"ELBSecurityPolicy-TLS13-1-2-2021-06"` | no |
-| <a name="input_allow_insecure_http"></a> [allow\_insecure\_http](#input\_allow\_insecure\_http) | Allow serving plain HTTP on port 80 without an ACM certificate. Development only; production must set acm\_certificate\_arn. | `bool` | `false` | no |
+| <a name="input_alb_ssl_policy"></a> [alb\_ssl\_policy](#input\_alb\_ssl\_policy) | SSL policy for the HTTPS listener; only used when enable\_https is true. | `string` | `"ELBSecurityPolicy-TLS13-1-2-2021-06"` | no |
+| <a name="input_allow_insecure_http"></a> [allow\_insecure\_http](#input\_allow\_insecure\_http) | Allow serving plain HTTP on port 80 when enable\_https is false. Development only; production must set enable\_https. | `bool` | `false` | no |
 | <a name="input_assign_public_ip"></a> [assign\_public\_ip](#input\_assign\_public\_ip) | Assign a public IP to tasks. Should remain false for private subnets. | `bool` | `false` | no |
 | <a name="input_associate_waf"></a> [associate\_waf](#input\_associate\_waf) | Associate waf\_web\_acl\_arn with the ALB. Set to true to use waf\_web\_acl\_arn; this must be known at plan time, unlike waf\_web\_acl\_arn. | `bool` | `false` | no |
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | AWS region for CloudWatch log configuration. | `string` | n/a | yes |
@@ -285,6 +286,7 @@ module "fineract_ecs" {
 | <a name="input_database_port"></a> [database\_port](#input\_database\_port) | Database port. | `number` | n/a | yes |
 | <a name="input_ecs_cluster_arn"></a> [ecs\_cluster\_arn](#input\_ecs\_cluster\_arn) | ECS cluster ARN for services. | `string` | n/a | yes |
 | <a name="input_enable_execute_command"></a> [enable\_execute\_command](#input\_enable\_execute\_command) | Enable ECS exec for services. | `bool` | `false` | no |
+| <a name="input_enable_https"></a> [enable\_https](#input\_enable\_https) | Serve HTTPS on 443 with HTTP 80 redirecting to it. Requires acm\_certificate\_arn. When false, allow\_insecure\_http must be true. Explicit so the listener layout is known at plan even when the certificate is created in the same apply. | `bool` | `false` | no |
 | <a name="input_env"></a> [env](#input\_env) | Environment variables applied to every Fineract service and the migration task. | `map(any)` | n/a | yes |
 | <a name="input_fineract_default_tenant"></a> [fineract\_default\_tenant](#input\_fineract\_default\_tenant) | Identifier of the default Fineract tenant. | `string` | n/a | yes |
 | <a name="input_fineract_default_tenant_db"></a> [fineract\_default\_tenant\_db](#input\_fineract\_default\_tenant\_db) | Name of the default Fineract tenant database (FINERACT\_DEFAULT\_TENANTDB\_NAME); separate from the tenant store fineract\_tenant\_db. | `string` | `"fineract_default"` | no |

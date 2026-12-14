@@ -186,6 +186,7 @@ module "fineract_ecs" {
   private_subnet_ids = data.aws_subnets.private.ids
   ecs_cluster_arn    = module.ecs_cluster.cluster_arn
 
+  enable_https        = true
   acm_certificate_arn = local.acm_certificate_arn
   image               = local.image
   database_host       = local.database_host
@@ -203,10 +204,10 @@ module "fineract_ecs" {
   instances = local.instances
   env       = local.env
   secrets = {
-    FINERACT_DEFAULT_MASTER_PASSWORD = { arn = data.aws_secretsmanager_secret.master_password.arn, key = local.master_password_secret_key }
-    FINERACT_HIKARI_USERNAME         = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "username" }
-    FINERACT_HIKARI_PASSWORD         = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "password" }
-    FINERACT_DEFAULT_TENANTDB_UID    = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "username" }
-    FINERACT_DEFAULT_TENANTDB_PWD    = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "password" }
+    FINERACT_DEFAULT_TENANTDB_MASTER_PASSWORD = { arn = data.aws_secretsmanager_secret.master_password.arn, key = local.master_password_secret_key }
+    FINERACT_HIKARI_USERNAME                  = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "username" }
+    FINERACT_HIKARI_PASSWORD                  = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "password" }
+    FINERACT_DEFAULT_TENANTDB_UID             = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "username" }
+    FINERACT_DEFAULT_TENANTDB_PWD             = { arn = data.aws_secretsmanager_secret.db_credentials.arn, key = "password" }
   }
 }
