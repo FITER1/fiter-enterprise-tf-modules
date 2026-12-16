@@ -48,11 +48,8 @@ variable "argocd_enabled" {
   type        = bool
 }
 
-// deprecated. removed in next release
-// argocd no longer needs to shared by multiple clusters
-// also to enforce least privilege
 variable "argocd_role_arn" {
-  description = "Argocd Service Account Role Arn"
+  description = "IAM role ARN (IRSA) annotated onto the ArgoCD controller, server and applicationSet ServiceAccounts. Empty leaves them unannotated."
   type        = string
   default     = ""
 }
@@ -134,6 +131,19 @@ variable "cluster_annotations" {
   type        = map(any)
   description = "Annotations to add to argocd cluster secret"
   default     = {}
+}
+
+variable "remote_clusters" {
+  description = "Remote clusters to register with ArgoCD, keyed by name. Authenticates via awsAuthConfig (IRSA); no bearer token."
+  type = map(object({
+    endpoint     = string
+    ca_data      = string
+    cluster_name = optional(string)
+    environment  = string
+    labels       = optional(map(string), {})
+    annotations  = optional(map(string), {})
+  }))
+  default = {}
 }
 
 variable "cluster_labels" {

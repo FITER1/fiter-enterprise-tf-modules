@@ -22,6 +22,8 @@ Outputs:
 
 - `rendered/argocd-values.yaml` — argo-cd chart values
 - `rendered/argocd-apps-values.yaml` — argocd-apps chart values
+- `rendered/argocd-values-irsa.yaml` — argo-cd values with `argocd_role_arn` set (ServiceAccount annotations)
+- `rendered/remote-cluster-secrets.yaml` — cluster Secret shape for the example `remote_clusters`
 
 Feed these to the `renovate-manager` skill as the "config in use" when reviewing
 an `argocd_version` / `argoapps_version` bump, or pipe into
