@@ -47,6 +47,42 @@ variable "crossplane_enabled" {
   default = true
 }
 
+variable "argocd_role_arn" {
+  type    = string
+  default = ""
+}
+
+variable "irsa_case_role_arn" {
+  type    = string
+  default = "arn:aws:iam::111122223333:role/argocd-controller"
+}
+
+variable "aws_region" {
+  type    = string
+  default = "eu-west-1"
+}
+
+variable "remote_clusters" {
+  type = map(object({
+    endpoint     = string
+    ca_data      = string
+    cluster_name = string
+    environment  = string
+    labels       = optional(map(string), {})
+    annotations  = optional(map(string), {})
+  }))
+  default = {
+    dev = {
+      endpoint     = "https://ABCDEF.gr7.eu-west-1.eks.amazonaws.com"
+      ca_data      = "Q0EtREFUQQ=="
+      cluster_name = "example-dev"
+      environment  = "dev"
+      labels       = { enable_example = "true" }
+      annotations  = { "example.io/owner" = "platform" }
+    }
+  }
+}
+
 variable "ingress_configurations" {
   type = object({
     enabled     = optional(bool, false)
@@ -148,6 +184,27 @@ locals {
     admin_users                 = local.admin_users
     crossplane_enabled          = var.crossplane_enabled
     argocd_image_tag            = var.argocd_image_tag
+    argocd_role_arn             = var.argocd_role_arn
+  }
+
+  remote_cluster_secrets = {
+    for key, c in var.remote_clusters : "${key}-cluster-secret" => {
+      labels = merge(c.labels, {
+        "argocd.argoproj.io/secret-type" = "cluster"
+        clustername                      = c.cluster_name
+        environment                      = c.environment
+        region                           = var.aws_region
+      })
+      annotations = c.annotations
+      data = {
+        name   = c.cluster_name
+        server = c.endpoint
+        config = jsonencode({
+          awsAuthConfig   = { clusterName = c.cluster_name }
+          tlsClientConfig = { insecure = false, caData = c.ca_data }
+        })
+      }
+    }
   }
 }
 
@@ -162,4 +219,15 @@ output "argocd_apps_values" {
     applications = var.argocd_root_applications
     projects     = local.projects
   })
+}
+
+output "argocd_values_irsa" {
+  description = "base-config.yaml rendered with argocd_role_arn set (IRSA case)"
+  value = templatefile("${path.module}/../../files/base-config.yaml",
+  merge(local.eks_helm_map, { argocd_role_arn = var.irsa_case_role_arn }))
+}
+
+output "remote_cluster_secrets" {
+  description = "Cluster Secret shape rendered by kubernetes_secret_v1.remote_cluster for the example remote_clusters"
+  value       = yamlencode(local.remote_cluster_secrets)
 }

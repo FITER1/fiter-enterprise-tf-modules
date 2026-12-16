@@ -31,6 +31,20 @@ module "argocd" {
     }
   ]
 
+  # Hub ArgoCD: IRSA role for the controller/server/applicationSet ServiceAccounts
+  # argocd_role_arn = "arn:aws:iam::111122223333:role/argocd-controller" # on an existing install, restart controller/server/applicationset pods after adding (IRSA creds inject at pod creation)
+
+  # Remote clusters registered via awsAuthConfig (IRSA role needs an EKS access entry on each)
+  # remote_clusters = {
+  #   dev = {
+  #     endpoint     = "https://ABCDEF.gr7.eu-west-1.eks.amazonaws.com"
+  #     ca_data      = "<base64 cluster CA>"
+  #     cluster_name = "example-customer-dev-remote" # real EKS cluster name
+  #     environment  = "dev"
+  #     labels       = { enable_cert_manager = "true" }
+  #   }
+  # }
+
   # Notifications (optional)
   enable_argocd_notifications = false
   # slack_token               = var.slack_token

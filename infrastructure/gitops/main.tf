@@ -57,6 +57,7 @@ locals {
     admin_users                 = local.admin_users
     crossplane_enabled          = var.crossplane_enabled
     argocd_image_tag            = var.argocd_image_tag
+    argocd_role_arn             = var.argocd_role_arn
   }
 
   argocd_resource_components = {
@@ -142,6 +143,46 @@ resource "kubernetes_secret_v1" "default_cluster" {
       }
     }
     EOF
+  }
+
+  depends_on = [helm_release.argocd]
+}
+
+resource "kubernetes_secret_v1" "remote_cluster" {
+  for_each = var.remote_clusters
+
+  lifecycle {
+    precondition {
+      condition     = each.key != var.eks_cluster_name && each.value.cluster_name != var.eks_cluster_name
+      error_message = "remote_clusters key \"${each.key}\" and its cluster_name must differ from eks_cluster_name (\"${var.eks_cluster_name}\"); the Secret name \"<name>-cluster-secret\" would collide with the default cluster Secret."
+    }
+  }
+
+  metadata {
+    name        = "${each.key}-cluster-secret"
+    namespace   = var.k8s_namespace
+    annotations = each.value.annotations
+
+    labels = merge(each.value.labels, {
+      "argocd.argoproj.io/secret-type" = "cluster"
+      clustername                      = each.value.cluster_name
+      environment                      = each.value.environment
+      region                           = var.aws_region
+    })
+  }
+
+  data = {
+    name   = each.value.cluster_name
+    server = each.value.endpoint
+    config = jsonencode({
+      awsAuthConfig = {
+        clusterName = each.value.cluster_name
+      }
+      tlsClientConfig = {
+        insecure = false
+        caData   = each.value.ca_data
+      }
+    })
   }
 
   depends_on = [helm_release.argocd]
