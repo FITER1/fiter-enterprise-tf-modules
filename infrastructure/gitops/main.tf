@@ -151,6 +151,13 @@ resource "kubernetes_secret_v1" "default_cluster" {
 resource "kubernetes_secret_v1" "remote_cluster" {
   for_each = var.remote_clusters
 
+  lifecycle {
+    precondition {
+      condition     = each.key != var.eks_cluster_name && each.value.cluster_name != var.eks_cluster_name
+      error_message = "remote_clusters key \"${each.key}\" and its cluster_name must differ from eks_cluster_name (\"${var.eks_cluster_name}\"); the Secret name \"<name>-cluster-secret\" would collide with the default cluster Secret."
+    }
+  }
+
   metadata {
     name        = "${each.key}-cluster-secret"
     namespace   = var.k8s_namespace
@@ -158,18 +165,18 @@ resource "kubernetes_secret_v1" "remote_cluster" {
 
     labels = merge(each.value.labels, {
       "argocd.argoproj.io/secret-type" = "cluster"
-      clustername                      = coalesce(each.value.cluster_name, each.key)
+      clustername                      = each.value.cluster_name
       environment                      = each.value.environment
       region                           = var.aws_region
     })
   }
 
   data = {
-    name   = coalesce(each.value.cluster_name, each.key)
+    name   = each.value.cluster_name
     server = each.value.endpoint
     config = jsonencode({
       awsAuthConfig = {
-        clusterName = coalesce(each.value.cluster_name, each.key)
+        clusterName = each.value.cluster_name
       }
       tlsClientConfig = {
         insecure = false

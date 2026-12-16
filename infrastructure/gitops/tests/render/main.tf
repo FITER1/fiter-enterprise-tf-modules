@@ -66,18 +66,19 @@ variable "remote_clusters" {
   type = map(object({
     endpoint     = string
     ca_data      = string
-    cluster_name = optional(string)
+    cluster_name = string
     environment  = string
     labels       = optional(map(string), {})
     annotations  = optional(map(string), {})
   }))
   default = {
     dev = {
-      endpoint    = "https://ABCDEF.gr7.eu-west-1.eks.amazonaws.com"
-      ca_data     = "Q0EtREFUQQ=="
-      environment = "dev"
-      labels      = { enable_example = "true" }
-      annotations = { "example.io/owner" = "platform" }
+      endpoint     = "https://ABCDEF.gr7.eu-west-1.eks.amazonaws.com"
+      ca_data      = "Q0EtREFUQQ=="
+      cluster_name = "example-dev"
+      environment  = "dev"
+      labels       = { enable_example = "true" }
+      annotations  = { "example.io/owner" = "platform" }
     }
   }
 }
@@ -190,16 +191,16 @@ locals {
     for key, c in var.remote_clusters : "${key}-cluster-secret" => {
       labels = merge(c.labels, {
         "argocd.argoproj.io/secret-type" = "cluster"
-        clustername                      = coalesce(c.cluster_name, key)
+        clustername                      = c.cluster_name
         environment                      = c.environment
         region                           = var.aws_region
       })
       annotations = c.annotations
       data = {
-        name   = coalesce(c.cluster_name, key)
+        name   = c.cluster_name
         server = c.endpoint
         config = jsonencode({
-          awsAuthConfig   = { clusterName = coalesce(c.cluster_name, key) }
+          awsAuthConfig   = { clusterName = c.cluster_name }
           tlsClientConfig = { insecure = false, caData = c.ca_data }
         })
       }

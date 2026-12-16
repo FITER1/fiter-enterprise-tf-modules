@@ -134,16 +134,21 @@ variable "cluster_annotations" {
 }
 
 variable "remote_clusters" {
-  description = "Remote clusters to register with ArgoCD, keyed by name. Authenticates via awsAuthConfig (IRSA); no bearer token."
+  description = "Remote clusters to register with ArgoCD, keyed by name. cluster_name is the real EKS cluster name (ArgoCD signs the EKS token for it) and must be unique across entries. Authenticates via awsAuthConfig (IRSA); no bearer token."
   type = map(object({
     endpoint     = string
     ca_data      = string
-    cluster_name = optional(string)
+    cluster_name = string
     environment  = string
     labels       = optional(map(string), {})
     annotations  = optional(map(string), {})
   }))
   default = {}
+
+  validation {
+    condition     = length(distinct([for c in values(var.remote_clusters) : c.cluster_name])) == length(var.remote_clusters)
+    error_message = "Each remote_clusters entry must have a unique cluster_name."
+  }
 }
 
 variable "cluster_labels" {

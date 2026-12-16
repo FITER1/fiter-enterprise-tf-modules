@@ -17,7 +17,7 @@ This module sets up ArgoCD on an EKS cluster using Helm.
 
 | Name | Version |
 |------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.2 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
 | <a name="requirement_helm"></a> [helm](#requirement\_helm) | >= 2.7 |
 
@@ -68,15 +68,16 @@ module "argocd" {
   ]
 
   # Hub ArgoCD: IRSA role for the controller/server/applicationSet ServiceAccounts
-  # argocd_role_arn = "arn:aws:iam::111122223333:role/argocd-controller"
+  # argocd_role_arn = "arn:aws:iam::111122223333:role/argocd-controller" # on an existing install, restart controller/server/applicationset pods after adding (IRSA creds inject at pod creation)
 
   # Remote clusters registered via awsAuthConfig (IRSA role needs an EKS access entry on each)
   # remote_clusters = {
   #   dev = {
-  #     endpoint    = "https://ABCDEF.gr7.eu-west-1.eks.amazonaws.com"
-  #     ca_data     = "<base64 cluster CA>"
-  #     environment = "dev"
-  #     labels      = { enable_cert_manager = "true" }
+  #     endpoint     = "https://ABCDEF.gr7.eu-west-1.eks.amazonaws.com"
+  #     ca_data      = "<base64 cluster CA>"
+  #     cluster_name = "example-customer-dev-remote" # real EKS cluster name
+  #     environment  = "dev"
+  #     labels       = { enable_cert_manager = "true" }
   #   }
   # }
 
@@ -134,7 +135,7 @@ No modules.
 | <a name="input_ingress_configurations"></a> [ingress\_configurations](#input\_ingress\_configurations) | Configurations to add for argocd ingress | <pre>object({<br/>    enabled     = optional(bool, false)<br/>    class       = optional(string, "nginx")<br/>    tls         = optional(bool, false)<br/>    annotations = optional(map(string), {})<br/>    controller  = optional(string, "generic")<br/>  })</pre> | `{}` | no |
 | <a name="input_k8s_namespace"></a> [k8s\_namespace](#input\_k8s\_namespace) | Namespace to Deploy Argocd | `string` | `"argocd"` | no |
 | <a name="input_projects"></a> [projects](#input\_projects) | List of Projects to Deploy | <pre>list(object({<br/>    project_name          = string<br/>    project_description   = string<br/>    destination_namespace = optional(string, "*")<br/>    destination_server    = optional(string, "https://kubernetes.default.svc")<br/>  }))</pre> | `[]` | no |
-| <a name="input_remote_clusters"></a> [remote\_clusters](#input\_remote\_clusters) | Remote clusters to register with ArgoCD, keyed by name. Authenticates via awsAuthConfig (IRSA); no bearer token. | <pre>map(object({<br/>    endpoint     = string<br/>    ca_data      = string<br/>    cluster_name = optional(string)<br/>    environment  = string<br/>    labels       = optional(map(string), {})<br/>    annotations  = optional(map(string), {})<br/>  }))</pre> | `{}` | no |
+| <a name="input_remote_clusters"></a> [remote\_clusters](#input\_remote\_clusters) | Remote clusters to register with ArgoCD, keyed by name. cluster_name is the real EKS cluster name (ArgoCD signs the EKS token for it) and must be unique across entries. Authenticates via awsAuthConfig (IRSA); no bearer token. | <pre>map(object({<br/>    endpoint     = string<br/>    ca_data      = string<br/>    cluster_name = string<br/>    environment  = string<br/>    labels       = optional(map(string), {})<br/>    annotations  = optional(map(string), {})<br/>  }))</pre> | `{}` | no |
 | <a name="input_set_values_argocd_helm"></a> [set\_values\_argocd\_helm](#input\_set\_values\_argocd\_helm) | List of Set Command to Pass to Prometheus Helm Install | `list(any)` | `[]` | no |
 | <a name="input_slack_token"></a> [slack\_token](#input\_slack\_token) | Slack Token to Send Notifications | `string` | `""` | no |
 
