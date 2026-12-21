@@ -5,13 +5,12 @@ locals {
   }
 
   # Per-engine function runtime and layer compatible runtimes (zip route).
-  # mysql is intentionally left on its historical values.
   lambda_runtime = {
-    mysql    = "python3.9"
+    mysql    = "python3.12"
     postgres = "python3.12"
   }
   layer_compatible_runtimes = {
-    mysql    = ["python3.11"]
+    mysql    = ["python3.12"]
     postgres = ["python3.12"]
   }
 
