@@ -140,6 +140,7 @@ module "credential_manager" {
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
 | <a name="input_admin_secret_arn"></a> [admin\_secret\_arn](#input\_admin\_secret\_arn) | ARN of the admin secret in AWS Secrets Manager | `string` | n/a | yes |
+| <a name="input_cloudwatch_logs_retention_in_days"></a> [cloudwatch\_logs\_retention\_in\_days](#input\_cloudwatch\_logs\_retention\_in\_days) | Retention in days for the Lambda's CloudWatch log group. null keeps logs forever. | `number` | `null` | no |
 | <a name="input_database_admin_db"></a> [database\_admin\_db](#input\_database\_admin\_db) | Admin database name | `string` | n/a | yes |
 | <a name="input_database_host"></a> [database\_host](#input\_database\_host) | Host of the database | `string` | n/a | yes |
 | <a name="input_database_identifier"></a> [database\_identifier](#input\_database\_identifier) | Identifier for the database | `string` | n/a | yes |

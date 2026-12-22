@@ -31,6 +31,8 @@ module "credential_manager" {
   attach_network_policy  = true
   timeout                = var.timeout
 
+  cloudwatch_logs_retention_in_days = var.cloudwatch_logs_retention_in_days
+
   environment_variables = merge(
     {
       ADMIN_SECRET_NAME = var.admin_secret_arn

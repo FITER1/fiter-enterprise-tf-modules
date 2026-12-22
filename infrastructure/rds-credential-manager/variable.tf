@@ -114,6 +114,12 @@ variable "function_source" {
   }
 }
 
+variable "cloudwatch_logs_retention_in_days" {
+  type        = number
+  description = "Retention in days for the Lambda's CloudWatch log group. null keeps logs forever."
+  default     = null
+}
+
 variable "timeout" {
   type        = number
   description = "Timeout for the Lambda function"
