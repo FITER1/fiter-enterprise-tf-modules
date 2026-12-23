@@ -32,6 +32,16 @@ variable "db_storage_size" {
   default     = "50"
   type        = number
 }
+variable "max_allocated_storage" {
+  description = "Upper limit in GB for RDS storage autoscaling, greater than db_storage_size; 0 disables autoscaling"
+  default     = 0
+  type        = number
+
+  validation {
+    condition     = var.max_allocated_storage >= 0
+    error_message = "max_allocated_storage must be 0 (disabled) or a size in GB above db_storage_size."
+  }
+}
 variable "instance_class" {
   description = "Instance type for the cluster eg. db.t2.large"
   type        = string
