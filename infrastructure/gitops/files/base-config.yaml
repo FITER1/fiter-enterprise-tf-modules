@@ -7,7 +7,10 @@ global:
     tag: "${argocd_image_tag}"
   %{~ endif ~}
 server:
-  replicas: ${argocd_server_replicas}
+%{ if argocd_role_arn != "" }  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: "${argocd_role_arn}"
+%{ endif }  replicas: ${argocd_server_replicas}
   pdb:
     enabled: ${argocd_server_pdb_enabled}
     minAvailable: "${argocd_server_min_pdb}"
@@ -295,9 +298,16 @@ notifications:
           }]
   %{~ endif ~}
 
-applicationSet:
+%{ if argocd_role_arn != "" }controller:
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: "${argocd_role_arn}"
+%{ endif }applicationSet:
   enabled: true
-
+%{ if argocd_role_arn != "" }  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: "${argocd_role_arn}"
+%{ endif }
 dex:
   enabled: false
 

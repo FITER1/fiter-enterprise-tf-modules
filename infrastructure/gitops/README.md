@@ -17,7 +17,7 @@ This module sets up ArgoCD on an EKS cluster using Helm.
 
 | Name | Version |
 |------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
 | <a name="requirement_helm"></a> [helm](#requirement\_helm) | >= 2.7 |
 
@@ -67,6 +67,20 @@ module "argocd" {
     }
   ]
 
+  # Hub ArgoCD: IRSA role for the controller/server/applicationSet ServiceAccounts
+  # argocd_role_arn = "arn:aws:iam::111122223333:role/argocd-controller" # on an existing install, restart controller/server/applicationset pods after adding (IRSA creds inject at pod creation)
+
+  # Remote clusters registered via awsAuthConfig (IRSA role needs an EKS access entry on each)
+  # remote_clusters = {
+  #   dev = {
+  #     endpoint     = "https://ABCDEF.gr7.eu-west-1.eks.amazonaws.com"
+  #     ca_data      = "<base64 cluster CA>"
+  #     cluster_name = "example-customer-dev-remote" # real EKS cluster name
+  #     environment  = "dev"
+  #     labels       = { enable_cert_manager = "true" }
+  #   }
+  # }
+
   # Notifications (optional)
   enable_argocd_notifications = false
   # slack_token               = var.slack_token
@@ -87,6 +101,7 @@ No modules.
 | [kubernetes_secret_v1.argo_notification_secret](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/secret_v1) | resource |
 | [kubernetes_secret_v1.argocd_repositories](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/secret_v1) | resource |
 | [kubernetes_secret_v1.default_cluster](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/secret_v1) | resource |
+| [kubernetes_secret_v1.remote_cluster](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/secret_v1) | resource |
 | [tls_private_key.argocdsshkey](https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/private_key) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 
@@ -101,7 +116,7 @@ No modules.
 | <a name="input_argocd_image_tag"></a> [argocd\_image\_tag](#input\_argocd\_image\_tag) | Argo CD image tag override; empty uses the chart appVersion | `string` | `"v3.3.19"` | no |
 | <a name="input_argocd_repos"></a> [argocd\_repos](#input\_argocd\_repos) | List of Repository containing githuburl, name and type | <pre>map(object({<br/>    type         = string<br/>    ssh_key      = optional(string, "")<br/>    url          = string<br/>    generate_ssh = optional(bool, false)<br/>    username     = optional(string, "")<br/>    password     = optional(string, "")<br/>  }))</pre> | `{}` | no |
 | <a name="input_argocd_resources"></a> [argocd\_resources](#input\_argocd\_resources) | Resource requests/limits per ArgoCD component. Unset components render no resources block. | <pre>object({<br/>    controller      = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    repo_server     = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    server          = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    application_set = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    redis           = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>  })</pre> | `{}` | no |
-| <a name="input_argocd_role_arn"></a> [argocd\_role\_arn](#input\_argocd\_role\_arn) | Argocd Service Account Role Arn | `string` | `""` | no |
+| <a name="input_argocd_role_arn"></a> [argocd\_role\_arn](#input\_argocd\_role\_arn) | IAM role ARN (IRSA) annotated onto the ArgoCD controller, server and applicationSet ServiceAccounts. Empty leaves them unannotated. | `string` | `""` | no |
 | <a name="input_argocd_root_applications"></a> [argocd\_root\_applications](#input\_argocd\_root\_applications) | List of Root Applications to Deploy | `list(any)` | `[]` | no |
 | <a name="input_argocd_server_min_pdb"></a> [argocd\_server\_min\_pdb](#input\_argocd\_server\_min\_pdb) | minimum number of allowed available pods when pdb is enabled | `number` | `1` | no |
 | <a name="input_argocd_server_pdb_enabled"></a> [argocd\_server\_pdb\_enabled](#input\_argocd\_server\_pdb\_enabled) | enable pod pdb for rapid scaling environments, ensure replicas is over one to enable pdb | `bool` | `false` | no |
@@ -120,6 +135,7 @@ No modules.
 | <a name="input_ingress_configurations"></a> [ingress\_configurations](#input\_ingress\_configurations) | Configurations to add for argocd ingress | <pre>object({<br/>    enabled     = optional(bool, false)<br/>    class       = optional(string, "nginx")<br/>    tls         = optional(bool, false)<br/>    annotations = optional(map(string), {})<br/>    controller  = optional(string, "generic")<br/>  })</pre> | `{}` | no |
 | <a name="input_k8s_namespace"></a> [k8s\_namespace](#input\_k8s\_namespace) | Namespace to Deploy Argocd | `string` | `"argocd"` | no |
 | <a name="input_projects"></a> [projects](#input\_projects) | List of Projects to Deploy | <pre>list(object({<br/>    project_name          = string<br/>    project_description   = string<br/>    destination_namespace = optional(string, "*")<br/>    destination_server    = optional(string, "https://kubernetes.default.svc")<br/>  }))</pre> | `[]` | no |
+| <a name="input_remote_clusters"></a> [remote\_clusters](#input\_remote\_clusters) | Remote clusters to register with ArgoCD, keyed by name. cluster\_name is the real EKS cluster name (ArgoCD signs the EKS token for it) and must be unique across entries. Authenticates via awsAuthConfig (IRSA); no bearer token. | <pre>map(object({<br/>    endpoint     = string<br/>    ca_data      = string<br/>    cluster_name = string<br/>    environment  = string<br/>    labels       = optional(map(string), {})<br/>    annotations  = optional(map(string), {})<br/>  }))</pre> | `{}` | no |
 | <a name="input_set_values_argocd_helm"></a> [set\_values\_argocd\_helm](#input\_set\_values\_argocd\_helm) | List of Set Command to Pass to Prometheus Helm Install | `list(any)` | `[]` | no |
 | <a name="input_slack_token"></a> [slack\_token](#input\_slack\_token) | Slack Token to Send Notifications | `string` | `""` | no |
 
