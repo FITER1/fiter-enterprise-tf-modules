@@ -82,6 +82,7 @@ module "db" {
   engine_version              = var.engine_version
   instance_class              = var.instance_class
   allocated_storage           = var.db_storage_size
+  max_allocated_storage       = var.max_allocated_storage
   allow_major_version_upgrade = var.allow_major_version_upgrade
 
   db_name                                = var.initial_db_name
