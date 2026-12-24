@@ -142,6 +142,15 @@ variable "argocd_root_applications" {
       repository_url = "https://github.com/example-org/argocd-apps.git"
       repo_path      = "platform"
       branch         = "main"
+    },
+    {
+      app_name        = "bootstrap-root"
+      repository_url  = "https://github.com/example-org/argocd-apps.git"
+      repo_path       = "bootstrap"
+      branch          = "main"
+      in_cluster_only = true
+      automated       = false
+      finalizer       = false
     }
   ]
 }
@@ -216,8 +225,9 @@ output "argocd_values" {
 output "argocd_apps_values" {
   description = "Rendered argocd-apps.yaml.tmpl (argocd-apps chart values) for the kitchen-sink input set"
   value = templatefile("${path.module}/../../files/argocd-apps.yaml.tmpl", {
-    applications = var.argocd_root_applications
-    projects     = local.projects
+    applications     = var.argocd_root_applications
+    projects         = local.projects
+    eks_cluster_name = var.eks_cluster_name
   })
 }
 
