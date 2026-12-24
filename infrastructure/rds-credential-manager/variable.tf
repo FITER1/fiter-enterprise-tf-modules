@@ -155,3 +155,9 @@ variable "secret_path" {
   description = "Secrets Manager path prefix under which generated credentials are stored (`<secret_path>/<user>`). Also scopes the Lambda's IAM access. When null, defaults to `<environment>/<database_identifier>`."
   default     = null
 }
+
+variable "wait_for" {
+  type        = list(string)
+  default     = []
+  description = "Values the Lambda invocations must wait for (e.g. writer instance id, security group rule ids); referenced instead of a module-level depends_on so data reads are not deferred."
+}

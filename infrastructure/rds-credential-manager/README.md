@@ -16,6 +16,7 @@ as `${var.environment}/${var.database_identifier}` by default, or `var.secret_pa
 | Name | Version |
 |------|---------|
 | <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.0 |
+| <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
 
 ## Usage
 To use this module in your Terraform environment, include it in your Terraform configuration with the necessary parameters. Below is an example of how to use this module:
@@ -132,6 +133,7 @@ module "credential_manager" {
 |------|------|
 | [aws_lambda_invocation.db_service](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_invocation) | resource |
 | [aws_lambda_invocation.postgres_init](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_invocation) | resource |
+| [terraform_data.wait_for](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_iam_policy_document.credential_manager_lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 
@@ -161,8 +163,11 @@ module "credential_manager" {
 | <a name="input_subnets"></a> [subnets](#input\_subnets) | List of subnets to use for the RDS cluster | `list(string)` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags to apply to the resources | `map(any)` | `{}` | no |
 | <a name="input_timeout"></a> [timeout](#input\_timeout) | Timeout for the Lambda function | `number` | `120` | no |
+| <a name="input_wait_for"></a> [wait\_for](#input\_wait\_for) | Values the Lambda invocations must wait for (e.g. writer instance id, security group rule ids); referenced instead of a module-level depends\_on so data reads are not deferred. | `list(string)` | `[]` | no |
 
 ## Outputs
 
-No outputs.
+| Name | Description |
+|------|-------------|
+| <a name="output_service_user_secret_names"></a> [service\_user\_secret\_names](#output\_service\_user\_secret\_names) | Secret name per db\_service user, unknown until that user's invocation exists. |
 <!-- END_TF_DOCS -->
