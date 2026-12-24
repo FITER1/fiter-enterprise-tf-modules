@@ -37,7 +37,7 @@ variable "argocd_clients" {
 }
 
 variable "argocd_root_applications" {
-  description = "List of Root Applications to Deploy"
+  description = "List of Root Applications to Deploy. Each entry takes app_name, repository_url, repo_path, branch and optionally in_cluster_only (default false; true limits the generator to the cluster Secret labelled clustername=eks_cluster_name), automated (default true; false omits automated sync), finalizer (default true; false omits resources-finalizer on the ApplicationSet)"
   type        = list(any)
   default     = []
 }

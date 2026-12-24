@@ -28,7 +28,17 @@ module "argocd" {
       repository_url = "https://github.com/example-org/argocd-apps.git"
       repo_path      = "bootstrap/addons"
       branch         = "main"
-    }
+    },
+    # Optional per-entry fields (defaults: false / true / true)
+    # {
+    #   app_name        = "bootstrap-root"
+    #   repository_url  = "https://github.com/example-org/argocd-apps.git"
+    #   repo_path       = "bootstrap"
+    #   branch          = "main"
+    #   in_cluster_only = true  # generator selects only clustername = eks_cluster_name
+    #   automated       = false # manual sync
+    #   finalizer       = false # no resources-finalizer on the ApplicationSet
+    # }
   ]
 
   # Hub ArgoCD: IRSA role for the controller/server/applicationSet ServiceAccounts

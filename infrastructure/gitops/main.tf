@@ -108,8 +108,9 @@ resource "helm_release" "argoapps" {
 
   values = [
     templatefile("${path.module}/files/argocd-apps.yaml.tmpl", {
-      applications = var.argocd_root_applications
-      projects     = local.projects
+      applications     = var.argocd_root_applications
+      projects         = local.projects
+      eks_cluster_name = var.eks_cluster_name
     })
   ]
   depends_on = [helm_release.argocd]

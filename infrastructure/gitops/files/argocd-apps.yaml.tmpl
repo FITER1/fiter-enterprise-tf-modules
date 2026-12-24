@@ -32,12 +32,17 @@ applicationsets:
 %{~ for application in applications}
   ${application["app_name"]}:
     namespace: argocd
+%{~ if try(application["finalizer"], true) }
     finalizers:
       - resources-finalizer.argocd.argoproj.io
+%{~ endif }
     goTemplate: true
     goTemplateOptions: ["missingkey=error"]
     generators:
-      - clusters: {}
+      - clusters:%{ if try(application["in_cluster_only"], false) }
+          selector:
+            matchLabels:
+              clustername: ${eks_cluster_name}%{ else } {}%{ endif }
     template:
       metadata:
         name: ${application["app_name"]}
@@ -50,10 +55,12 @@ applicationsets:
         destination:
           server: https://kubernetes.default.svc
           namespace: argocd
+%{~ if try(application["automated"], true) }
         syncPolicy:   
           automated:
             prune: false
             selfHeal: false
+%{~ endif }
         info:
           - name: url
             value: https://argoproj.github.io/

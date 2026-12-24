@@ -108,3 +108,31 @@ applicationsets:
     syncPolicy:
       # Set Application finalizer
       preserveResourcesOnDeletion: false
+
+  bootstrap-root:
+    namespace: argocd
+    goTemplate: true
+    goTemplateOptions: ["missingkey=error"]
+    generators:
+      - clusters:
+          selector:
+            matchLabels:
+              clustername: kitchensink-cluster
+    template:
+      metadata:
+        name: bootstrap-root
+      spec:
+        project: default
+        source:
+          repoURL: https://github.com/example-org/argocd-apps.git
+          targetRevision: main
+          path: bootstrap
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: argocd
+        info:
+          - name: url
+            value: https://argoproj.github.io/
+    syncPolicy:
+      # Set Application finalizer
+      preserveResourcesOnDeletion: false

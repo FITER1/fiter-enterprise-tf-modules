@@ -64,7 +64,17 @@ module "argocd" {
       repository_url = "https://github.com/example-org/argocd-apps.git"
       repo_path      = "bootstrap/addons"
       branch         = "main"
-    }
+    },
+    # Optional per-entry fields (defaults: false / true / true)
+    # {
+    #   app_name        = "bootstrap-root"
+    #   repository_url  = "https://github.com/example-org/argocd-apps.git"
+    #   repo_path       = "bootstrap"
+    #   branch          = "main"
+    #   in_cluster_only = true  # generator selects only clustername = eks_cluster_name
+    #   automated       = false # manual sync
+    #   finalizer       = false # no resources-finalizer on the ApplicationSet
+    # }
   ]
 
   # Hub ArgoCD: IRSA role for the controller/server/applicationSet ServiceAccounts
@@ -117,7 +127,7 @@ No modules.
 | <a name="input_argocd_repos"></a> [argocd\_repos](#input\_argocd\_repos) | List of Repository containing githuburl, name and type | <pre>map(object({<br/>    type         = string<br/>    ssh_key      = optional(string, "")<br/>    url          = string<br/>    generate_ssh = optional(bool, false)<br/>    username     = optional(string, "")<br/>    password     = optional(string, "")<br/>  }))</pre> | `{}` | no |
 | <a name="input_argocd_resources"></a> [argocd\_resources](#input\_argocd\_resources) | Resource requests/limits per ArgoCD component. Unset components render no resources block. | <pre>object({<br/>    controller      = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    repo_server     = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    server          = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    application_set = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>    redis           = optional(object({ requests = optional(map(string)), limits = optional(map(string)) }))<br/>  })</pre> | `{}` | no |
 | <a name="input_argocd_role_arn"></a> [argocd\_role\_arn](#input\_argocd\_role\_arn) | IAM role ARN (IRSA) annotated onto the ArgoCD controller, server and applicationSet ServiceAccounts. Empty leaves them unannotated. | `string` | `""` | no |
-| <a name="input_argocd_root_applications"></a> [argocd\_root\_applications](#input\_argocd\_root\_applications) | List of Root Applications to Deploy | `list(any)` | `[]` | no |
+| <a name="input_argocd_root_applications"></a> [argocd\_root\_applications](#input\_argocd\_root\_applications) | List of Root Applications to Deploy. Each entry takes app\_name, repository\_url, repo\_path, branch and optionally in\_cluster\_only (default false; true limits the generator to the cluster Secret labelled clustername=eks\_cluster\_name), automated (default true; false omits automated sync), finalizer (default true; false omits resources-finalizer on the ApplicationSet) | `list(any)` | `[]` | no |
 | <a name="input_argocd_server_min_pdb"></a> [argocd\_server\_min\_pdb](#input\_argocd\_server\_min\_pdb) | minimum number of allowed available pods when pdb is enabled | `number` | `1` | no |
 | <a name="input_argocd_server_pdb_enabled"></a> [argocd\_server\_pdb\_enabled](#input\_argocd\_server\_pdb\_enabled) | enable pod pdb for rapid scaling environments, ensure replicas is over one to enable pdb | `bool` | `false` | no |
 | <a name="input_argocd_server_replicas"></a> [argocd\_server\_replicas](#input\_argocd\_server\_replicas) | number of replicas for argpcd server | `number` | `1` | no |
