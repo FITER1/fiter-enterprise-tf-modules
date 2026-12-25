@@ -99,6 +99,10 @@ module "pymysql_layer" {
   local_existing_package = "${path.module}/layers/${local.lambda_layer[var.engine]}"
 }
 
+resource "terraform_data" "wait_for" {
+  input = var.wait_for
+}
+
 # Invoke for DB Initialization
 resource "aws_lambda_invocation" "postgres_init" {
   count = var.engine == "postgres" && var.enable_credential_manager ? 1 : 0
@@ -112,6 +116,10 @@ resource "aws_lambda_invocation" "postgres_init" {
     "DB_OWNER"    = ""
     "ACCESS_TYPE" = "readonly"
   })
+
+  depends_on = [
+    terraform_data.wait_for
+  ]
 }
 
 # Invoke to create users
@@ -130,6 +138,7 @@ resource "aws_lambda_invocation" "db_service" {
   })
 
   depends_on = [
+    terraform_data.wait_for,
     aws_lambda_invocation.postgres_init
   ]
 }
