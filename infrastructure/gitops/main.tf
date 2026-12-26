@@ -51,7 +51,7 @@ locals {
     argocd_server_pdb_enabled   = var.argocd_server_pdb_enabled
     argocd_server_min_pdb       = var.argocd_server_min_pdb
     projects                    = local.projects
-    developer_projects          = var.projects
+    developer_projects          = [for p in var.projects : p if p.developer_access]
     enable_ui_exec              = var.enable_ui_exec
     devusers                    = local.dev_users
     admin_users                 = local.admin_users
