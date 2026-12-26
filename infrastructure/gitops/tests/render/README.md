@@ -23,6 +23,7 @@ Outputs:
 - `rendered/argocd-values.yaml` — argo-cd chart values
 - `rendered/argocd-apps-values.yaml` — argocd-apps chart values
 - `rendered/argocd-values-irsa.yaml` — argo-cd values with `argocd_role_arn` set (ServiceAccount annotations)
+- `rendered/argocd-values-admin-only-project.yaml` — argo-cd values with a `developer_access = false` project (AppProject rendered, no `role:developers` policy lines)
 - `rendered/remote-cluster-secrets.yaml` — cluster Secret shape for the example `remote_clusters`
 
 Feed these to the `renovate-manager` skill as the "config in use" when reviewing

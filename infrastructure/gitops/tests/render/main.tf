@@ -119,11 +119,33 @@ variable "projects" {
     project_description   = string
     destination_namespace = optional(string, "*")
     destination_server    = optional(string, "https://kubernetes.default.svc")
+    developer_access      = optional(bool, true)
   }))
   default = [
     {
       project_name        = "team-payments"
       project_description = "Payments team deployment project"
+    }
+  ]
+}
+
+variable "admin_only_case_projects" {
+  type = list(object({
+    project_name          = string
+    project_description   = string
+    destination_namespace = optional(string, "*")
+    destination_server    = optional(string, "https://kubernetes.default.svc")
+    developer_access      = optional(bool, true)
+  }))
+  default = [
+    {
+      project_name        = "team-payments"
+      project_description = "Payments team deployment project"
+    },
+    {
+      project_name        = "team-addons"
+      project_description = "Admin-only add-ons project"
+      developer_access    = false
     }
   ]
 }
@@ -187,7 +209,7 @@ locals {
     argocd_server_pdb_enabled   = var.argocd_server_pdb_enabled
     argocd_server_min_pdb       = var.argocd_server_min_pdb
     projects                    = local.projects
-    developer_projects          = var.projects
+    developer_projects          = [for p in var.projects : p if p.developer_access]
     enable_ui_exec              = var.enable_ui_exec
     devusers                    = local.dev_users
     admin_users                 = local.admin_users
@@ -235,6 +257,14 @@ output "argocd_values_irsa" {
   description = "base-config.yaml rendered with argocd_role_arn set (IRSA case)"
   value = templatefile("${path.module}/../../files/base-config.yaml",
   merge(local.eks_helm_map, { argocd_role_arn = var.irsa_case_role_arn }))
+}
+
+output "argocd_values_admin_only_project" {
+  description = "base-config.yaml with one developer_access = false project: AppProject rendered, no role:developers policy lines"
+  value = templatefile("${path.module}/../../files/base-config.yaml", merge(local.eks_helm_map, {
+    projects           = concat(local.main_project, var.admin_only_case_projects)
+    developer_projects = [for p in var.admin_only_case_projects : p if p.developer_access]
+  }))
 }
 
 output "remote_cluster_secrets" {

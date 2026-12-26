@@ -169,8 +169,9 @@ variable "projects" {
     project_description   = string
     destination_namespace = optional(string, "*")
     destination_server    = optional(string, "https://kubernetes.default.svc")
+    developer_access      = optional(bool, true)
   }))
-  description = "List of Projects to Deploy"
+  description = "List of Projects to Deploy. developer_access = false keeps the project out of the role:developers policy"
   default     = []
 }
 
