@@ -260,11 +260,20 @@ output "argocd_values_irsa" {
 }
 
 output "argocd_values_admin_only_project" {
-  description = "base-config.yaml with one developer_access = false project: AppProject rendered, no role:developers policy lines"
+  description = "base-config.yaml with one developer_access = false project: no role:developers policy lines for it"
   value = templatefile("${path.module}/../../files/base-config.yaml", merge(local.eks_helm_map, {
     projects           = concat(local.main_project, var.admin_only_case_projects)
     developer_projects = [for p in var.admin_only_case_projects : p if p.developer_access]
   }))
+}
+
+output "argocd_apps_values_admin_only_project" {
+  description = "argocd-apps.yaml.tmpl with one developer_access = false project: its AppProject is rendered"
+  value = templatefile("${path.module}/../../files/argocd-apps.yaml.tmpl", {
+    applications     = var.argocd_root_applications
+    projects         = concat(local.main_project, var.admin_only_case_projects)
+    eks_cluster_name = var.eks_cluster_name
+  })
 }
 
 output "remote_cluster_secrets" {
