@@ -538,7 +538,7 @@ configs:
       p, role:developers, applications, action/apps/StatefulSet/restart, team-payments/*, allow
       p, role:developers, applications, get, team-payments/*, allow
       p, role:developers, applications, sync, team-payments/*, allow
-      p, role:developers, projects, get, team-payments/*, allow
+      p, role:developers, projects, get, team-payments, allow
       p, role:developers, exec, create, team-payments/*, allow
       g, alice, role:developers
       g, bob, role:admin

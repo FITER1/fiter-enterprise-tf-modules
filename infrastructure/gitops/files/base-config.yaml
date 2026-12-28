@@ -556,7 +556,7 @@ configs:
       p, role:developers, applications, action/apps/StatefulSet/restart, ${project["project_name"]}/*, allow
       p, role:developers, applications, get, ${project["project_name"]}/*, allow
       p, role:developers, applications, sync, ${project["project_name"]}/*, allow
-      p, role:developers, projects, get, ${project["project_name"]}/*, allow
+      p, role:developers, projects, get, ${project["project_name"]}, allow
       p, role:developers, exec, create, ${project["project_name"]}/*, allow
       %{~ endfor ~}
       %{~ for devuser in devusers ~}
