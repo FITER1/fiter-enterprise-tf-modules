@@ -326,7 +326,7 @@ locals {
     }
   }
 
-  health_check_grace_period_seconds = { for key, svc in local.services : key => svc.attach_lb ? 60 : null }
+  health_check_grace_period_seconds = { for key, svc in local.services : key => svc.attach_lb ? var.health_check_grace_period_seconds : null }
 
   admin_password_enabled = var.enable_admin_password_rotation
 

@@ -1498,8 +1498,87 @@ run "grace_period_only_with_load_balancer" {
   }
 
   assert {
-    condition     = local.health_check_grace_period_seconds.writer == 60 && local.health_check_grace_period_seconds.reader == 60 && local.health_check_grace_period_seconds.batch_manager == 60
-    error_message = "Load-balanced services must set a health check grace period."
+    condition     = local.health_check_grace_period_seconds.writer == 600 && local.health_check_grace_period_seconds.reader == 600 && local.health_check_grace_period_seconds.batch_manager == 600
+    error_message = "Load-balanced services must default to a 600 second health check grace period."
+  }
+
+  assert {
+    condition     = local.health_check_grace_period_seconds.batch_worker == null
+    error_message = "A batch worker not attached to the load balancer (manager enabled) must not set a grace period."
+  }
+
+  assert {
+    condition     = local.health_check_grace_period_seconds.migration == null
+    error_message = "Migration task must not set a grace period."
+  }
+}
+
+run "grace_period_override" {
+  command = plan
+
+  variables {
+    health_check_grace_period_seconds = 900
+    instances = {
+      reader = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = local.health_check_grace_period_seconds.writer == 900 && local.health_check_grace_period_seconds.reader == 900 && local.health_check_grace_period_seconds.batch_manager == 900
+    error_message = "Load-balanced services must use the overridden health check grace period."
   }
 
   assert {

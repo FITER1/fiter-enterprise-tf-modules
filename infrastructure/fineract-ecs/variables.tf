@@ -548,3 +548,15 @@ variable "app_metrics_healthcheck_path" {
     error_message = "app_metrics_healthcheck_path must start with / and must not contain a single quote."
   }
 }
+
+variable "health_check_grace_period_seconds" {
+  description = "Seconds ECS ignores load balancer health checks after a task starts; Fineract boot takes about 4-5 minutes."
+  type        = number
+  default     = 600
+  nullable    = false
+
+  validation {
+    condition     = var.health_check_grace_period_seconds >= 0 && var.health_check_grace_period_seconds <= 2147483647
+    error_message = "health_check_grace_period_seconds must be between 0 and 2147483647."
+  }
+}
