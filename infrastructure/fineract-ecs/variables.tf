@@ -305,7 +305,7 @@ variable "database_port" {
 }
 
 variable "container_healthcheck_command" {
-  description = "Override for the ECS container health check command. When null, busybox wget is run against container_port and healthcheck_path; set this for images without busybox/wget."
+  description = "Override for the ECS container health check command. When null, busybox wget is run against container_port and healthcheck_path (app_metrics_healthcheck_path when enable_app_metrics is true); set this for images without busybox/wget."
   type        = list(string)
   default     = null
 
@@ -316,7 +316,7 @@ variable "container_healthcheck_command" {
 }
 
 variable "healthcheck_path" {
-  description = "HTTP path used by the ALB target group health checks and the default container health check. Must start with / and contain no single quote."
+  description = "HTTP path used by the ALB target group health checks and the default container health check; with enable_app_metrics, app_metrics_healthcheck_path is used instead. Must start with / and contain no single quote."
   type        = string
 
   validation {
