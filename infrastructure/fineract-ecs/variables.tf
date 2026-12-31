@@ -504,3 +504,23 @@ variable "admin_password_sidecar_image" {
   default     = "badouralix/curl-jq:alpine@sha256:d51127c25948d1e3008903970d7aab91444c930f831ada62896415c3ba4f25dd"
   nullable    = false
 }
+
+variable "enable_app_metrics" {
+  description = "Run an ADOT collector sidecar in each long-running service that scrapes the Fineract Prometheus actuator on localhost and writes allowlisted metrics as EMF events to the module log group /ecs/<name>/metrics, and add a listener rule that returns 404 for the public prometheus path. Requires the Prometheus endpoint exposed on the image (management.endpoints.web.exposure.include)."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "app_metrics_namespace" {
+  description = "CloudWatch namespace for the app metrics. Null uses Fineract/<name>."
+  type        = string
+  default     = null
+}
+
+variable "app_metrics_collector_image" {
+  description = "ADOT collector image for the app-metrics sidecar (needs the prometheus receiver and awsemf exporter)."
+  type        = string
+  default     = "public.ecr.aws/aws-observability/aws-otel-collector:v0.52.0"
+  nullable    = false
+}

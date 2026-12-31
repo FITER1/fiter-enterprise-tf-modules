@@ -5,7 +5,11 @@ Runs Apache Fineract on an existing ECS cluster behind an ALB, with one Fargate 
 
 `name` may be at most 50 characters (the longest role is `<name>-batch_manager`, limit 64). `alb_name` (default `name`) is capped at 32 by AWS.
 
-Listener rule priorities 5 (batch jobs), 15 (reader GET/HEAD) and 50 (writer) are reserved for `/fineract-provider` paths; other services attaching to `alb_listener_arn` must use a priority above 50.
+Listener rule priorities 1 (actuator deny, only with `enable_app_metrics`), 5 (batch jobs), 15 (reader GET/HEAD) and 50 (writer) are reserved for `/fineract-provider` paths; other services attaching to `alb_listener_arn` must use a priority above 50.
+
+## App metrics
+
+With `enable_app_metrics = true` each enabled long-running service gets a non-essential ADOT collector container (64 cpu / 256 MiB, carved from the task size) that scrapes the Fineract Prometheus actuator on `localhost:<container_port>` and exports an allowlist of JVM, Hikari and HTTP series with the `awsemf` exporter. EMF events go through CloudWatch Logs (`logs:PutLogEvents`) to the module-created log group `/ecs/<name>/metrics`, and CloudWatch extracts the metrics into `app_metrics_namespace` (default `Fineract/<name>`) with a `service` dimension; there is no `cloudwatch:PutMetricData`. A policy limited to `logs:CreateLogStream`, `logs:PutLogEvents` and `logs:DescribeLogStreams` on that log group is attached to each module task role or, with `create_task_role = false`, to the caller's role. The image must expose the `prometheus` actuator endpoint. A listener rule `actuator_deny` (priority 1) returns 404 for `/fineract-provider/actuator/prometheus*` on the public listener. With it off none of this is created.
 
 ## Requirements
 
@@ -246,6 +250,7 @@ module "fineract_ecs" {
 | <a name="module_admin_password_container"></a> [admin\_password\_container](#module\_admin\_password\_container) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
 | <a name="module_alb"></a> [alb](#module\_alb) | terraform-aws-modules/alb/aws | 10.5.0 |
 | <a name="module_alb_sg"></a> [alb\_sg](#module\_alb\_sg) | terraform-aws-modules/security-group/aws | 5.3.1 |
+| <a name="module_app_metrics_collector"></a> [app\_metrics\_collector](#module\_app\_metrics\_collector) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
 | <a name="module_ecs_container_definition"></a> [ecs\_container\_definition](#module\_ecs\_container\_definition) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
 | <a name="module_ecs_services"></a> [ecs\_services](#module\_ecs\_services) | terraform-aws-modules/ecs/aws//modules/service | 6.9.0 |
 | <a name="module_task_exec_role"></a> [task\_exec\_role](#module\_task\_exec\_role) | terraform-aws-modules/iam/aws//modules/iam-role | 6.0.1 |
@@ -255,6 +260,7 @@ module "fineract_ecs" {
 
 | Name | Type |
 |------|------|
+| [aws_cloudwatch_log_group.app_metrics](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
 | [aws_cloudwatch_log_group.fineract](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
 | [aws_cloudwatch_metric_alarm.alb_5xx](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
 | [aws_cloudwatch_metric_alarm.healthy_hosts](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
@@ -262,6 +268,8 @@ module "fineract_ecs" {
 | [aws_cloudwatch_metric_alarm.unhealthy_hosts](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
 | [aws_ecs_task_definition.migration](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_task_definition) | resource |
 | [aws_iam_role_policy.admin_password_secret_read](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.app_metrics_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.caller_task_role_app_metrics](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.caller_task_role_exec](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 
 ## Inputs
@@ -285,6 +293,8 @@ module "fineract_ecs" {
 | <a name="input_alb_name"></a> [alb\_name](#input\_alb\_name) | ALB name (max 32 characters). Defaults to `name`. | `string` | `null` | no |
 | <a name="input_alb_ssl_policy"></a> [alb\_ssl\_policy](#input\_alb\_ssl\_policy) | SSL policy for the HTTPS listener; only used when enable\_https is true. | `string` | `"ELBSecurityPolicy-TLS13-1-2-2021-06"` | no |
 | <a name="input_allow_insecure_http"></a> [allow\_insecure\_http](#input\_allow\_insecure\_http) | Allow serving plain HTTP on port 80 when enable\_https is false. Development only; production must set enable\_https. | `bool` | `false` | no |
+| <a name="input_app_metrics_collector_image"></a> [app\_metrics\_collector\_image](#input\_app\_metrics\_collector\_image) | ADOT collector image for the app-metrics sidecar (needs the prometheus receiver and awsemf exporter). | `string` | `"public.ecr.aws/aws-observability/aws-otel-collector:v0.52.0"` | no |
+| <a name="input_app_metrics_namespace"></a> [app\_metrics\_namespace](#input\_app\_metrics\_namespace) | CloudWatch namespace for the app metrics. Null uses Fineract/<name>. | `string` | `null` | no |
 | <a name="input_assign_public_ip"></a> [assign\_public\_ip](#input\_assign\_public\_ip) | Assign a public IP to tasks. Should remain false for private subnets. | `bool` | `false` | no |
 | <a name="input_associate_waf"></a> [associate\_waf](#input\_associate\_waf) | Associate waf\_web\_acl\_arn with the ALB. Set to true to use waf\_web\_acl\_arn; this must be known at plan time, unlike waf\_web\_acl\_arn. | `bool` | `false` | no |
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | AWS region for CloudWatch log configuration. | `string` | n/a | yes |
@@ -297,6 +307,7 @@ module "fineract_ecs" {
 | <a name="input_ecs_cluster_arn"></a> [ecs\_cluster\_arn](#input\_ecs\_cluster\_arn) | ECS cluster ARN for services. | `string` | n/a | yes |
 | <a name="input_enable_admin_password_previous"></a> [enable\_admin\_password\_previous](#input\_enable\_admin\_password\_previous) | Inject admin\_password\_previous\_secret\_arn into the sidecar as PREVIOUS\_PASSWORD. Must be plan-time known; requires enable\_admin\_password\_rotation. | `bool` | `false` | no |
 | <a name="input_enable_admin_password_rotation"></a> [enable\_admin\_password\_rotation](#input\_enable\_admin\_password\_rotation) | Run the non-essential admin password sidecar on the writer task. Must be a plan-time known value (it drives resource counts, so it cannot depend on a secret created in the same apply) and requires admin\_password\_secret\_arn, which may itself be unknown until apply. | `bool` | `false` | no |
+| <a name="input_enable_app_metrics"></a> [enable\_app\_metrics](#input\_enable\_app\_metrics) | Run an ADOT collector sidecar in each long-running service that scrapes the Fineract Prometheus actuator on localhost and writes allowlisted metrics as EMF events to the module log group /ecs/<name>/metrics, and add a listener rule that returns 404 for the public prometheus path. Requires the Prometheus endpoint exposed on the image (management.endpoints.web.exposure.include). | `bool` | `false` | no |
 | <a name="input_enable_execute_command"></a> [enable\_execute\_command](#input\_enable\_execute\_command) | Enable ECS exec for services. | `bool` | `false` | no |
 | <a name="input_enable_https"></a> [enable\_https](#input\_enable\_https) | Serve HTTPS on 443 with HTTP 80 redirecting to it. Requires acm\_certificate\_arn. When false, allow\_insecure\_http must be true. Explicit so the listener layout is known at plan even when the certificate is created in the same apply. | `bool` | `false` | no |
 | <a name="input_env"></a> [env](#input\_env) | Environment variables applied to every Fineract service and the migration task. | `map(any)` | n/a | yes |
@@ -322,6 +333,7 @@ module "fineract_ecs" {
 
 | Name | Description |
 |------|-------------|
+| <a name="output_alb_arn_suffix"></a> [alb\_arn\_suffix](#output\_alb\_arn\_suffix) | ARN suffix of the Application Load Balancer (CloudWatch LoadBalancer dimension). |
 | <a name="output_alb_dns_name"></a> [alb\_dns\_name](#output\_alb\_dns\_name) | DNS name of the Application Load Balancer. |
 | <a name="output_alb_listener_arn"></a> [alb\_listener\_arn](#output\_alb\_listener\_arn) | ARN of the primary ALB listener. |
 | <a name="output_alb_listener_port"></a> [alb\_listener\_port](#output\_alb\_listener\_port) | Port of the primary ALB listener. |
@@ -334,6 +346,7 @@ module "fineract_ecs" {
 | <a name="output_private_subnet_ids"></a> [private\_subnet\_ids](#output\_private\_subnet\_ids) | Private subnet IDs used by ECS tasks. |
 | <a name="output_public_subnet_ids"></a> [public\_subnet\_ids](#output\_public\_subnet\_ids) | Public subnet IDs used by the ALB. |
 | <a name="output_service_desired_counts"></a> [service\_desired\_counts](#output\_service\_desired\_counts) | Desired counts for ECS services keyed by service name. |
+| <a name="output_target_group_arn_suffixes"></a> [target\_group\_arn\_suffixes](#output\_target\_group\_arn\_suffixes) | Target group ARN suffixes (CloudWatch TargetGroup dimension) keyed by service type (reader and batch only when enabled). |
 | <a name="output_target_group_arns"></a> [target\_group\_arns](#output\_target\_group\_arns) | Target group ARNs keyed by service type (reader and batch only when enabled). |
 | <a name="output_tasks_security_group_id"></a> [tasks\_security\_group\_id](#output\_tasks\_security\_group\_id) | Security group ID for ECS tasks. |
 | <a name="output_vpc_id"></a> [vpc\_id](#output\_vpc\_id) | VPC ID in use. |

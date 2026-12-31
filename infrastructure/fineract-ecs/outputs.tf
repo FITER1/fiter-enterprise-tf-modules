@@ -38,6 +38,16 @@ output "target_group_arns" {
   value       = { for key, tg in module.alb.target_groups : key => tg.arn }
 }
 
+output "alb_arn_suffix" {
+  description = "ARN suffix of the Application Load Balancer (CloudWatch LoadBalancer dimension)."
+  value       = module.alb.arn_suffix
+}
+
+output "target_group_arn_suffixes" {
+  description = "Target group ARN suffixes (CloudWatch TargetGroup dimension) keyed by service type (reader and batch only when enabled)."
+  value       = { for key, tg in module.alb.target_groups : key => tg.arn_suffix }
+}
+
 output "tasks_security_group_id" {
   description = "Security group ID for ECS tasks."
   value       = module.tasks_sg.security_group_id

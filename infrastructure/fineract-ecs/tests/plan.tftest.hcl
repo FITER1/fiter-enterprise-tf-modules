@@ -2163,3 +2163,131 @@ run "admin_password_previous_secret_arn_without_suffix_rejected" {
 
   expect_failures = [var.admin_password_previous_secret_arn]
 }
+
+run "app_metrics_absent_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(module.app_metrics_collector) == 0 && length(aws_cloudwatch_log_group.app_metrics) == 0
+    error_message = "Without enable_app_metrics there must be no collector container or EMF log group."
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.app_metrics_logs) == 0 && length(aws_iam_role_policy.caller_task_role_app_metrics) == 0
+    error_message = "Without enable_app_metrics there must be no EMF logs policy."
+  }
+
+  assert {
+    condition     = !contains(keys(module.ecs_services["writer"].container_definitions), "otel-collector")
+    error_message = "The writer task must have no collector container by default."
+  }
+
+  assert {
+    condition     = !contains(keys(module.alb.listener_rules), "main/actuator_deny")
+    error_message = "actuator_deny must be absent by default."
+  }
+}
+
+run "app_metrics_enabled" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.app_metrics[0]
+    override_during = plan
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:/ecs/fineract/metrics"
+    }
+  }
+
+  variables {
+    enable_app_metrics = true
+  }
+
+  assert {
+    condition     = toset(keys(module.app_metrics_collector)) == toset(["writer", "reader", "batch_worker"]) && contains(keys(module.ecs_services["writer"].container_definitions), "otel-collector")
+    error_message = "Every enabled long-running service gets a collector container."
+  }
+
+  assert {
+    condition = (
+      module.app_metrics_collector["writer"].container_definition.essential == false &&
+      module.app_metrics_collector["writer"].container_definition.cpu == 64 &&
+      module.app_metrics_collector["writer"].container_definition.memory == 256 &&
+      module.app_metrics_collector["writer"].container_definition.image == "public.ecr.aws/aws-observability/aws-otel-collector:v0.52.0"
+    )
+    error_message = "Collector must be non-essential, 64 cpu / 256 memory, on the pinned image."
+  }
+
+  assert {
+    condition = (
+      module.app_metrics_collector["writer"].container_definition.logConfiguration.options["awslogs-group"] == "/ecs/fineract" &&
+      module.app_metrics_collector["writer"].container_definition.logConfiguration.options["awslogs-stream-prefix"] == "otel"
+    )
+    error_message = "Collector logs go to the module log group with prefix otel."
+  }
+
+  assert {
+    condition = (
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].static_configs[0].targets[0] == "localhost:8080" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metrics_path == "/fineract-provider/actuator/prometheus" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].static_configs[0].labels.service == "writer" &&
+      yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.namespace == "Fineract/fineract" &&
+      yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.log_group_name == "/ecs/fineract/metrics" &&
+      yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.log_stream_name == "writer" &&
+      !strcontains(local.app_metrics_config["writer"], "$${")
+    )
+    error_message = "Collector config must scrape localhost, use the default namespace and EMF log group, and contain no interpolation."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_log_group.app_metrics[0].name == "/ecs/fineract/metrics" && aws_cloudwatch_log_group.app_metrics[0].retention_in_days == 90
+    error_message = "EMF log group must be /ecs/<name>/metrics with log_retention_in_days."
+  }
+
+  assert {
+    condition = (
+      toset(keys(aws_iam_role_policy.app_metrics_logs)) == toset(["writer", "reader", "batch_worker"]) &&
+      length(aws_iam_role_policy.caller_task_role_app_metrics) == 0 &&
+      toset(jsondecode(aws_iam_role_policy.app_metrics_logs["writer"].policy).Statement[0].Action) == toset(["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"])
+    )
+    error_message = "Module task roles get the logs policy without CreateLogGroup."
+  }
+
+  assert {
+    condition = (
+      module.alb.listener_rules["main/actuator_deny"].priority == 1 &&
+      one(module.alb.listener_rules["main/actuator_deny"].action).fixed_response[0].status_code == "404" &&
+      one(module.alb.listener_rules["main/actuator_deny"].action).fixed_response[0].content_type == "text/plain" &&
+      toset(flatten([for c in module.alb.listener_rules["main/actuator_deny"].condition : [for p in c.path_pattern : tolist(p.values)]])) == toset(["/fineract-provider/actuator/prometheus*"])
+    )
+    error_message = "actuator_deny must be priority 1, fixed-response 404 text/plain on the prometheus path."
+  }
+}
+
+run "app_metrics_caller_role_policy" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.app_metrics[0]
+    override_during = plan
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:/ecs/fineract/metrics"
+    }
+  }
+
+  variables {
+    enable_app_metrics = true
+    create_task_role   = false
+    task_role_arn      = "arn:aws:iam::123456789012:role/path/fineract-task"
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.app_metrics_logs) == 0 && aws_iam_role_policy.caller_task_role_app_metrics[0].role == "fineract-task"
+    error_message = "The logs policy must land on the caller role name from task_role_arn."
+  }
+
+  assert {
+    condition     = length(jsondecode(aws_iam_role_policy.caller_task_role_app_metrics[0].policy).Statement[0].Resource) == 2
+    error_message = "Policy covers the log group and its log streams."
+  }
+}

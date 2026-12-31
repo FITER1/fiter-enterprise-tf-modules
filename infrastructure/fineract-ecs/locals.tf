@@ -150,10 +150,82 @@ locals {
   # Lower number is evaluated first: /jobs* must precede the reader GET/HEAD rule.
   # Neither value reuses the pre-swap 10/20, so in-place priority updates can't hit PriorityInUse.
   listener_rule_priority = {
-    batch_jobs = 5
-    reader_get = 15
-    writer     = 50
+    actuator_deny = 1
+    batch_jobs    = 5
+    reader_get    = 15
+    writer        = 50
   }
+
+  app_metrics_log_group_name = "/ecs/${var.name}/metrics"
+  app_metrics_namespace      = coalesce(var.app_metrics_namespace, "Fineract/${var.name}")
+
+  app_metrics_config = {
+    for service, config in local.services : service => yamlencode({
+      receivers = {
+        prometheus = {
+          config = {
+            scrape_configs = [{
+              job_name        = "fineract"
+              scrape_interval = "60s"
+              metrics_path    = "/fineract-provider/actuator/prometheus"
+              static_configs = [{
+                targets = ["localhost:${var.container_port}"]
+                labels  = { service = service }
+              }]
+            }]
+          }
+        }
+      }
+      exporters = {
+        awsemf = {
+          namespace               = local.app_metrics_namespace
+          region                  = var.aws_region
+          log_group_name          = local.app_metrics_log_group_name
+          log_stream_name         = service
+          dimension_rollup_option = "NoDimensionRollup"
+          metric_declarations = [
+            { dimensions = [["service", "area"]], metric_name_selectors = ["jvm_memory_used_bytes"] },
+            { dimensions = [["service", "gc"]], metric_name_selectors = ["jvm_gc_pause_seconds", "jvm_gc_pause_seconds_max"] },
+            { dimensions = [["service"]], metric_name_selectors = ["jvm_threads_live_threads", "process_cpu_usage"] },
+            {
+              dimensions = [["service", "pool"]]
+              metric_name_selectors = [
+                "hikaricp_connections_active",
+                "hikaricp_connections_pending",
+                "hikaricp_connections_timeout_total",
+                "^fineract_tenants_.*_hikaricp_connections_(active|pending|timeout_total)",
+              ]
+            },
+            { dimensions = [["service", "outcome", "status"]], metric_name_selectors = ["http_server_requests_seconds", "http_server_requests_seconds_max"] },
+          ]
+        }
+      }
+      service = {
+        pipelines = {
+          metrics = {
+            receivers = ["prometheus"]
+            exporters = ["awsemf"]
+          }
+        }
+      }
+    }) if config.enabled && service != "migration"
+  }
+
+  app_metrics_logs_policy = var.enable_app_metrics ? jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
+        "logs:DescribeLogStreams",
+      ]
+      Resource = [
+        aws_cloudwatch_log_group.app_metrics[0].arn,
+        "${aws_cloudwatch_log_group.app_metrics[0].arn}:*",
+      ]
+    }]
+  }) : null
 
   fineract_path_patterns = ["/fineract-provider", "/fineract-provider/*"]
 
