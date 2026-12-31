@@ -335,6 +335,7 @@ module "fineract_ecs" {
 
 | Name | Description |
 |------|-------------|
+| <a name="output_alarm_arns"></a> [alarm\_arns](#output\_alarm\_arns) | ARNs of every CloudWatch metric alarm created by this module (empty when alarm\_actions is empty). |
 | <a name="output_alb_arn_suffix"></a> [alb\_arn\_suffix](#output\_alb\_arn\_suffix) | ARN suffix of the Application Load Balancer (CloudWatch LoadBalancer dimension). |
 | <a name="output_alb_dns_name"></a> [alb\_dns\_name](#output\_alb\_dns\_name) | DNS name of the Application Load Balancer. |
 | <a name="output_alb_listener_arn"></a> [alb\_listener\_arn](#output\_alb\_listener\_arn) | ARN of the primary ALB listener. |

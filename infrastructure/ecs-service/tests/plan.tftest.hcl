@@ -150,6 +150,11 @@ run "alarms_disabled_by_default" {
     condition     = length(aws_cloudwatch_metric_alarm.no_healthy_hosts) + length(aws_cloudwatch_metric_alarm.unhealthy_hosts) + length(aws_cloudwatch_metric_alarm.target_5xx) + length(aws_cloudwatch_metric_alarm.service) == 0
     error_message = "Empty alarm_actions must plan zero alarms."
   }
+
+  assert {
+    condition     = length(output.alarm_arns) == 0
+    error_message = "alarm_arns must be empty when alarms are off."
+  }
 }
 
 run "alarms_enabled" {
@@ -172,6 +177,11 @@ run "alarms_enabled" {
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.no_healthy_hosts) == 1 && length(aws_cloudwatch_metric_alarm.unhealthy_hosts) == 1 && length(aws_cloudwatch_metric_alarm.target_5xx) == 1 && join(",", sort(keys(aws_cloudwatch_metric_alarm.service))) == "cpu,memory"
     error_message = "Alarms must be exactly no-healthy-hosts, unhealthy-hosts, target-5xx, cpu and memory."
+  }
+
+  assert {
+    condition     = length(output.alarm_arns) == 5
+    error_message = "alarm_arns must list all five alarms."
   }
 
   assert {

@@ -194,6 +194,7 @@ module "webapp" {
 
 | Name | Description |
 |------|-------------|
+| <a name="output_alarm_arns"></a> [alarm\_arns](#output\_alarm\_arns) | ARNs of every CloudWatch metric alarm created by this module (empty when alarm\_actions is empty). |
 | <a name="output_log_group_name"></a> [log\_group\_name](#output\_log\_group\_name) | CloudWatch log group name. |
 | <a name="output_service_arn"></a> [service\_arn](#output\_service\_arn) | ECS service ARN. |
 | <a name="output_service_name"></a> [service\_name](#output\_service\_name) | ECS service name. |

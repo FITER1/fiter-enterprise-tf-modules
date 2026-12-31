@@ -37,3 +37,13 @@ output "log_group_name" {
   description = "CloudWatch log group name."
   value       = aws_cloudwatch_log_group.this.name
 }
+
+output "alarm_arns" {
+  description = "ARNs of every CloudWatch metric alarm created by this module (empty when alarm_actions is empty)."
+  value = concat(
+    aws_cloudwatch_metric_alarm.no_healthy_hosts[*].arn,
+    aws_cloudwatch_metric_alarm.unhealthy_hosts[*].arn,
+    aws_cloudwatch_metric_alarm.target_5xx[*].arn,
+    [for key in sort(keys(aws_cloudwatch_metric_alarm.service)) : aws_cloudwatch_metric_alarm.service[key].arn],
+  )
+}

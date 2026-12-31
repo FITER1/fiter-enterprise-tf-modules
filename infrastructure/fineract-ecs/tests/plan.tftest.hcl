@@ -794,6 +794,11 @@ run "alarms_absent_by_default" {
     condition     = length(aws_cloudwatch_metric_alarm.alb_5xx) == 0 && length(aws_cloudwatch_metric_alarm.unhealthy_hosts) == 0 && length(aws_cloudwatch_metric_alarm.healthy_hosts) == 0 && length(aws_cloudwatch_metric_alarm.service) == 0
     error_message = "No alarms may be planned when alarm_actions is empty."
   }
+
+  assert {
+    condition     = length(output.alarm_arns) == 0
+    error_message = "alarm_arns must be empty when alarms are off."
+  }
 }
 
 run "alarms_writer_only" {
@@ -873,6 +878,11 @@ run "alarms_writer_only" {
   assert {
     condition     = toset(keys(aws_cloudwatch_metric_alarm.service)) == toset(["writer-cpu", "writer-memory"])
     error_message = "Only writer CPU and memory alarms expected; disabled services and migration get none."
+  }
+
+  assert {
+    condition     = length(output.alarm_arns) == 6
+    error_message = "alarm_arns must list the six writer-only alarms."
   }
 
   assert {
@@ -982,6 +992,11 @@ run "alarms_all_services" {
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.service) == 8 && !contains(keys(aws_cloudwatch_metric_alarm.service), "migration-cpu")
     error_message = "CPU and memory alarms for the four services, none for migration."
+  }
+
+  assert {
+    condition     = length(output.alarm_arns) == 16
+    error_message = "alarm_arns must list all sixteen alarms."
   }
 }
 

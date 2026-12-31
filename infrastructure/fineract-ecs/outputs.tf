@@ -88,3 +88,13 @@ output "migration_run_command" {
     "--network-configuration \"awsvpcConfiguration={subnets=[${join(",", var.private_subnet_ids)}],securityGroups=[${module.tasks_sg.security_group_id}],assignPublicIp=${var.assign_public_ip ? "ENABLED" : "DISABLED"}}\"",
   ]) : null
 }
+
+output "alarm_arns" {
+  description = "ARNs of every CloudWatch metric alarm created by this module (empty when alarm_actions is empty)."
+  value = concat(
+    [for key in sort(keys(aws_cloudwatch_metric_alarm.alb_5xx)) : aws_cloudwatch_metric_alarm.alb_5xx[key].arn],
+    [for key in sort(keys(aws_cloudwatch_metric_alarm.unhealthy_hosts)) : aws_cloudwatch_metric_alarm.unhealthy_hosts[key].arn],
+    [for key in sort(keys(aws_cloudwatch_metric_alarm.healthy_hosts)) : aws_cloudwatch_metric_alarm.healthy_hosts[key].arn],
+    [for key in sort(keys(aws_cloudwatch_metric_alarm.service)) : aws_cloudwatch_metric_alarm.service[key].arn],
+  )
+}
