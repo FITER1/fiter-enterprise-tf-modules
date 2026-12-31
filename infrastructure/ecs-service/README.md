@@ -3,7 +3,7 @@
 
 A generic ECS Fargate service attached to an existing ALB listener (for example the `alb_listener_arn` of `fineract-ecs`) through a path-scoped listener rule. Bring-your-own cluster, VPC, subnets and ALB.
 
-`name` is used verbatim for IAM roles (no `name_prefix`), so keep it within the 64-character IAM role limit. `listener_rule_priority` must be above 50 because `fineract-ecs` reserves 1, 5, 15 and 50.
+`name` is used verbatim for IAM roles (no `name_prefix`), so keep it within the 64-character IAM role limit. `listener_rule_priority` must be above 50 because `fineract-ecs` reserves 5, 15 and 50.
 
 ## Requirements
 
@@ -180,7 +180,7 @@ module "webapp" {
 | <a name="input_health_check_path"></a> [health\_check\_path](#input\_health\_check\_path) | Target group health check path. | `string` | `"/"` | no |
 | <a name="input_host_headers"></a> [host\_headers](#input\_host\_headers) | Optional host headers the listener rule also requires. | `list(string)` | `[]` | no |
 | <a name="input_image"></a> [image](#input\_image) | Container image. | `string` | n/a | yes |
-| <a name="input_listener_rule_priority"></a> [listener\_rule\_priority](#input\_listener\_rule\_priority) | Listener rule priority. Must be above 50: fineract-ecs reserves 1, 5, 15 and 50. | `number` | n/a | yes |
+| <a name="input_listener_rule_priority"></a> [listener\_rule\_priority](#input\_listener\_rule\_priority) | Listener rule priority. Must be above 50: fineract-ecs reserves 5, 15 and 50. | `number` | n/a | yes |
 | <a name="input_log_retention_in_days"></a> [log\_retention\_in\_days](#input\_log\_retention\_in\_days) | CloudWatch log retention in days. | `number` | `30` | no |
 | <a name="input_memory"></a> [memory](#input\_memory) | Task memory in MiB. | `number` | `512` | no |
 | <a name="input_name"></a> [name](#input\_name) | Service name. Used verbatim for the service, task role, task execution role, task security group and log group (no name\_prefix). | `string` | n/a | yes |

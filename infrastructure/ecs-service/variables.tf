@@ -61,7 +61,7 @@ variable "host_headers" {
 }
 
 variable "listener_rule_priority" {
-  description = "Listener rule priority. Must be above 50: fineract-ecs reserves 1, 5, 15 and 50."
+  description = "Listener rule priority. Must be above 50: fineract-ecs reserves 5, 15 and 50."
   type        = number
 
   validation {

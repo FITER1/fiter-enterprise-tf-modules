@@ -506,7 +506,7 @@ variable "admin_password_sidecar_image" {
 }
 
 variable "enable_app_metrics" {
-  description = "Run an ADOT collector sidecar in each long-running service that scrapes the Fineract Prometheus actuator on localhost and writes allowlisted metrics as EMF events to the module log group /ecs/<name>/metrics, and add a listener rule that returns 404 for the public prometheus path. Requires the Prometheus endpoint exposed on the image (management.endpoints.web.exposure.include)."
+  description = "Run an ADOT collector sidecar in each long-running service that scrapes the Fineract Prometheus actuator on localhost and writes allowlisted metrics as EMF events to the module log group /ecs/<name>/metrics, and move the actuator to a task-local management port with a health additional path (healthcheck paths switch to app_metrics_healthcheck_path). The caller must expose the prometheus endpoint (FINERACT_MANAGEMENT_ENDPOINT_WEB_EXPOSURE_INCLUDE)."
   type        = bool
   default     = false
   nullable    = false
@@ -523,4 +523,28 @@ variable "app_metrics_collector_image" {
   type        = string
   default     = "public.ecr.aws/aws-observability/aws-otel-collector:v0.52.0"
   nullable    = false
+}
+
+variable "app_metrics_management_port" {
+  description = "Task-local Spring management port serving the actuator when enable_app_metrics is true (MANAGEMENT_SERVER_PORT). Not published through port mappings, target groups or security groups."
+  type        = number
+  default     = 8081
+  nullable    = false
+
+  validation {
+    condition     = var.app_metrics_management_port >= 1 && var.app_metrics_management_port <= 65535 && floor(var.app_metrics_management_port) == var.app_metrics_management_port && var.app_metrics_management_port != var.container_port
+    error_message = "app_metrics_management_port must be an integer port between 1 and 65535 that differs from container_port."
+  }
+}
+
+variable "app_metrics_healthcheck_path" {
+  description = "Health path served on container_port by the additional-path health group (server:/healthz under the Fineract context path) when enable_app_metrics is true; change only if the image context path is not /fineract-provider; replaces healthcheck_path for the ALB target groups, the default container health check and the admin-password sidecar. Must start with / and contain no single quote."
+  type        = string
+  default     = "/fineract-provider/healthz"
+  nullable    = false
+
+  validation {
+    condition     = startswith(var.app_metrics_healthcheck_path, "/") && !strcontains(var.app_metrics_healthcheck_path, "'")
+    error_message = "app_metrics_healthcheck_path must start with / and must not contain a single quote."
+  }
 }

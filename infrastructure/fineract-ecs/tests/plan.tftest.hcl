@@ -2183,8 +2183,19 @@ run "app_metrics_absent_by_default" {
   }
 
   assert {
-    condition     = !contains(keys(module.alb.listener_rules), "main/actuator_deny")
-    error_message = "actuator_deny must be absent by default."
+    condition     = !contains(keys(module.alb.listener_rules), "main/actuator_deny") && length([for k, r in module.alb.listener_rules : k if r.priority == 1]) == 0
+    error_message = "No actuator listener rule at any time."
+  }
+
+  assert {
+    condition = (
+      length([for k, m in module.ecs_container_definition : k if length([for e in m.container_definition.environment : e if startswith(e.name, "MANAGEMENT_")]) > 0]) == 0 &&
+      module.alb.target_groups["writer"].health_check[0].path == var.healthcheck_path &&
+      module.alb.target_groups["reader"].health_check[0].path == var.healthcheck_path &&
+      module.alb.target_groups["batch"].health_check[0].path == var.healthcheck_path &&
+      strcontains(join(" ", module.ecs_container_definition["writer"].container_definition.healthCheck.command), var.healthcheck_path)
+    )
+    error_message = "With app metrics off there is no management env and every health path stays healthcheck_path."
   }
 }
 
@@ -2221,19 +2232,22 @@ run "app_metrics_enabled" {
   assert {
     condition = (
       module.app_metrics_collector["writer"].container_definition.logConfiguration.options["awslogs-group"] == "/ecs/fineract" &&
-      module.app_metrics_collector["writer"].container_definition.logConfiguration.options["awslogs-stream-prefix"] == "otel"
+      module.app_metrics_collector["writer"].container_definition.logConfiguration.options["awslogs-stream-prefix"] == "otel-writer" &&
+      module.app_metrics_collector["reader"].container_definition.logConfiguration.options["awslogs-stream-prefix"] == "otel-reader"
     )
-    error_message = "Collector logs go to the module log group with prefix otel."
+    error_message = "Collector logs go to the module log group with prefix otel-<service>."
   }
 
   assert {
     condition = (
-      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].static_configs[0].targets[0] == "localhost:8080" &&
-      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metrics_path == "/fineract-provider/actuator/prometheus" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].static_configs[0].targets[0] == "localhost:8081" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metrics_path == "/actuator/prometheus" &&
       yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].static_configs[0].labels.service == "writer" &&
       yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.namespace == "Fineract/fineract" &&
       yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.log_group_name == "/ecs/fineract/metrics" &&
-      yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.log_stream_name == "writer" &&
+      yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.log_stream_name == "writer/{TaskId}" &&
+      yamldecode(local.app_metrics_config["writer"]).processors.resource_detection.detectors[0] == "ecs" &&
+      yamldecode(local.app_metrics_config["writer"]).service.pipelines.metrics.processors[0] == "resource_detection" &&
       !strcontains(local.app_metrics_config["writer"], "$${")
     )
     error_message = "Collector config must scrape localhost, use the default namespace and EMF log group, and contain no interpolation."
@@ -2254,14 +2268,66 @@ run "app_metrics_enabled" {
   }
 
   assert {
-    condition = (
-      module.alb.listener_rules["main/actuator_deny"].priority == 1 &&
-      one(module.alb.listener_rules["main/actuator_deny"].action).fixed_response[0].status_code == "404" &&
-      one(module.alb.listener_rules["main/actuator_deny"].action).fixed_response[0].content_type == "text/plain" &&
-      toset(flatten([for c in module.alb.listener_rules["main/actuator_deny"].condition : [for p in c.path_pattern : tolist(p.values)]])) == toset(["/fineract-provider/actuator/prometheus*"])
-    )
-    error_message = "actuator_deny must be priority 1, fixed-response 404 text/plain on the prometheus path."
+    condition     = !contains(keys(module.alb.listener_rules), "main/actuator_deny") && length([for k, r in module.alb.listener_rules : k if r.priority == 1]) == 0
+    error_message = "No ALB listener rule at priority 1: the actuator is moved to the management port."
   }
+
+  assert {
+    condition = alltrue([
+      for s in ["writer", "reader", "batch_worker"] : (
+        one([for e in module.ecs_container_definition[s].container_definition.environment : e.value if e.name == "MANAGEMENT_SERVER_PORT"]) == "8081" &&
+        one([for e in module.ecs_container_definition[s].container_definition.environment : e.value if e.name == "MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_INCLUDE"]) == "*" &&
+        one([for e in module.ecs_container_definition[s].container_definition.environment : e.value if e.name == "MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_ADDITIONAL_PATH"]) == "server:/healthz" &&
+        length([for e in module.ecs_container_definition[s].container_definition.environment : e if e.name == "FINERACT_MANAGEMENT_ENDPOINT_WEB_EXPOSURE_INCLUDE"]) == 0
+      )
+    ])
+    error_message = "Every enabled service gets the management port and health-group env, and never the exposure include."
+  }
+
+  assert {
+    condition     = length([for pm in module.ecs_container_definition["writer"].container_definition.portMappings : pm if pm.containerPort != 8080]) == 0
+    error_message = "The management port must not be mapped."
+  }
+
+  assert {
+    condition = (
+      module.alb.target_groups["writer"].health_check[0].path == "/fineract-provider/healthz" &&
+      module.alb.target_groups["reader"].health_check[0].path == "/fineract-provider/healthz" &&
+      module.alb.target_groups["batch"].health_check[0].path == "/fineract-provider/healthz"
+    )
+    error_message = "Target group health checks must use app_metrics_healthcheck_path."
+  }
+
+  assert {
+    condition     = strcontains(join(" ", module.ecs_container_definition["writer"].container_definition.healthCheck.command), "localhost:8080/fineract-provider/healthz")
+    error_message = "Default container health check must use app_metrics_healthcheck_path."
+  }
+
+  assert {
+    condition = (
+      length(yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs) == 1 &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].action == "keep" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].source_labels[0] == "__name__" &&
+      strcontains(yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].regex, "http_server_requests_seconds(_count|_sum|_max)") &&
+      strcontains(yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].regex, "jvm_gc_pause_seconds(_count|_sum|_max)") &&
+      strcontains(yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].regex, "fineract_tenants_.*_hikaricp_connections_(active|pending|timeout_total)")
+    )
+    error_message = "The scrape must keep only the allowlisted metric names."
+  }
+
+  assert {
+    condition = (
+      toset(flatten([for d in yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.metric_declarations : d.metric_name_selectors])) == toset([
+        "jvm_memory_used_bytes", "jvm_gc_pause_seconds", "jvm_gc_pause_seconds_max", "jvm_threads_live_threads", "process_cpu_usage",
+        "hikaricp_connections_active", "hikaricp_connections_pending", "hikaricp_connections_timeout_total",
+        "^fineract_tenants_.*_hikaricp_connections_(active|pending|timeout_total)",
+        "http_server_requests_seconds", "http_server_requests_seconds_max",
+      ]) &&
+      toset([for d in yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.metric_declarations : join(",", d.dimensions[0])]) == toset(["service,area", "service,gc", "service", "service,pool", "service,outcome,status"])
+    )
+    error_message = "metric_declarations must carry the allowlist and its dimension sets."
+  }
+
 }
 
 run "app_metrics_caller_role_policy" {
@@ -2289,5 +2355,125 @@ run "app_metrics_caller_role_policy" {
   assert {
     condition     = length(jsondecode(aws_iam_role_policy.caller_task_role_app_metrics[0].policy).Statement[0].Resource) == 2
     error_message = "Policy covers the log group and its log streams."
+  }
+}
+
+run "app_metrics_admin_sidecar_and_port_override" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.app_metrics[0]
+    override_during = plan
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:/ecs/fineract/metrics"
+    }
+  }
+
+  variables {
+    enable_app_metrics             = true
+    app_metrics_management_port    = 9090
+    enable_admin_password_rotation = true
+    admin_password_secret_arn      = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  assert {
+    condition     = one([for e in module.admin_password_container[0].container_definition.environment : e.value if e.name == "HEALTH_PATH"]) == "/fineract-provider/healthz"
+    error_message = "Admin-password sidecar must wait on app_metrics_healthcheck_path."
+  }
+
+  assert {
+    condition = (
+      one([for e in module.ecs_container_definition["writer"].container_definition.environment : e.value if e.name == "MANAGEMENT_SERVER_PORT"]) == "9090" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].static_configs[0].targets[0] == "localhost:9090"
+    )
+    error_message = "app_metrics_management_port must drive both the env and the scrape target."
+  }
+}
+
+run "app_metrics_admin_sidecar_off_keeps_healthcheck_path" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation = true
+    admin_password_secret_arn      = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  assert {
+    condition     = one([for e in module.admin_password_container[0].container_definition.environment : e.value if e.name == "HEALTH_PATH"]) == var.healthcheck_path
+    error_message = "With app metrics off the sidecar keeps healthcheck_path."
+  }
+}
+
+run "app_metrics_custom_healthcheck_command_untouched" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.app_metrics[0]
+    override_during = plan
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:/ecs/fineract/metrics"
+    }
+  }
+
+  variables {
+    enable_app_metrics            = true
+    container_healthcheck_command = ["CMD-SHELL", "true"]
+  }
+
+  assert {
+    condition     = module.ecs_container_definition["writer"].container_definition.healthCheck.command == tolist(["CMD-SHELL", "true"])
+    error_message = "container_healthcheck_command overrides the default command."
+  }
+}
+
+run "app_metrics_management_port_equal_container_port_rejected" {
+  command = plan
+
+  variables {
+    app_metrics_management_port = 8080
+  }
+
+  expect_failures = [var.app_metrics_management_port]
+}
+
+run "app_metrics_invalid_healthcheck_path_rejected" {
+  command = plan
+
+  variables {
+    app_metrics_healthcheck_path = "healthz"
+  }
+
+  expect_failures = [var.app_metrics_healthcheck_path]
+}
+
+run "arn_suffix_outputs" {
+  command = plan
+
+  override_resource {
+    target          = module.alb.aws_lb.this[0]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/fineract/0123456789abcdef"
+      arn_suffix = "app/fineract/0123456789abcdef"
+    }
+  }
+
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["writer"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/wr/0123456789abcdef"
+      arn_suffix = "targetgroup/wr/0123456789abcdef"
+    }
+  }
+
+  assert {
+    condition     = output.alb_arn_suffix == "app/fineract/0123456789abcdef"
+    error_message = "alb_arn_suffix must expose the ALB ARN suffix."
+  }
+
+  assert {
+    condition     = toset(keys(output.target_group_arn_suffixes)) == toset(["writer", "reader", "batch"]) && output.target_group_arn_suffixes["writer"] == "targetgroup/wr/0123456789abcdef"
+    error_message = "target_group_arn_suffixes must be keyed by enabled target group."
   }
 }

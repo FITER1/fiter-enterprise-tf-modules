@@ -142,22 +142,29 @@ locals {
 
   worker_autoscaling_enabled = local.batch_worker_enabled && local.batch_manager_enabled && var.instances.batchworker.autoscaling_enabled
 
+  effective_healthcheck_path = var.enable_app_metrics ? var.app_metrics_healthcheck_path : var.healthcheck_path
+
   container_healthcheck_command = coalesce(
     var.container_healthcheck_command,
-    ["CMD-SHELL", "wget -q -O /dev/null 'http://localhost:${var.container_port}${var.healthcheck_path}' || exit 1"]
+    ["CMD-SHELL", "wget -q -O /dev/null 'http://localhost:${var.container_port}${local.effective_healthcheck_path}' || exit 1"]
   )
 
   # Lower number is evaluated first: /jobs* must precede the reader GET/HEAD rule.
   # Neither value reuses the pre-swap 10/20, so in-place priority updates can't hit PriorityInUse.
   listener_rule_priority = {
-    actuator_deny = 1
-    batch_jobs    = 5
-    reader_get    = 15
-    writer        = 50
+    batch_jobs = 5
+    reader_get = 15
+    writer     = 50
   }
 
   app_metrics_log_group_name = "/ecs/${var.name}/metrics"
   app_metrics_namespace      = coalesce(var.app_metrics_namespace, "Fineract/${var.name}")
+
+  app_metrics_env = var.enable_app_metrics ? {
+    MANAGEMENT_SERVER_PORT                              = tostring(var.app_metrics_management_port)
+    MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_INCLUDE         = "*"
+    MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_ADDITIONAL_PATH = "server:/healthz"
+  } : {}
 
   app_metrics_config = {
     for service, config in local.services : service => yamlencode({
@@ -167,13 +174,24 @@ locals {
             scrape_configs = [{
               job_name        = "fineract"
               scrape_interval = "60s"
-              metrics_path    = "/fineract-provider/actuator/prometheus"
+              metrics_path    = "/actuator/prometheus"
+              metric_relabel_configs = [{
+                source_labels = ["__name__"]
+                action        = "keep"
+                regex         = "jvm_memory_used_bytes|jvm_gc_pause_seconds(_count|_sum|_max)|jvm_threads_live_threads|process_cpu_usage|hikaricp_connections_(active|pending|timeout_total)|fineract_tenants_.*_hikaricp_connections_(active|pending|timeout_total)|http_server_requests_seconds(_count|_sum|_max)"
+              }]
               static_configs = [{
-                targets = ["localhost:${var.container_port}"]
+                targets = ["localhost:${var.app_metrics_management_port}"]
                 labels  = { service = service }
               }]
             }]
           }
+        }
+      }
+      processors = {
+        resource_detection = {
+          detectors = ["ecs"]
+          timeout   = "2s"
         }
       }
       exporters = {
@@ -181,7 +199,7 @@ locals {
           namespace               = local.app_metrics_namespace
           region                  = var.aws_region
           log_group_name          = local.app_metrics_log_group_name
-          log_stream_name         = service
+          log_stream_name         = "${service}/{TaskId}"
           dimension_rollup_option = "NoDimensionRollup"
           metric_declarations = [
             { dimensions = [["service", "area"]], metric_name_selectors = ["jvm_memory_used_bytes"] },
@@ -203,8 +221,9 @@ locals {
       service = {
         pipelines = {
           metrics = {
-            receivers = ["prometheus"]
-            exporters = ["awsemf"]
+            receivers  = ["prometheus"]
+            processors = ["resource_detection"]
+            exporters  = ["awsemf"]
           }
         }
       }

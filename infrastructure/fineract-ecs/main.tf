@@ -5,11 +5,11 @@
  *
  * `name` may be at most 50 characters (the longest role is `<name>-batch_manager`, limit 64). `alb_name` (default `name`) is capped at 32 by AWS.
  *
- * Listener rule priorities 1 (actuator deny, only with `enable_app_metrics`), 5 (batch jobs), 15 (reader GET/HEAD) and 50 (writer) are reserved for `/fineract-provider` paths; other services attaching to `alb_listener_arn` must use a priority above 50.
+ * Listener rule priorities 5 (batch jobs), 15 (reader GET/HEAD) and 50 (writer) are reserved for `/fineract-provider` paths; other services attaching to `alb_listener_arn` must use a priority above 50.
  *
  * ## App metrics
  *
- * With `enable_app_metrics = true` each enabled long-running service gets a non-essential ADOT collector container (64 cpu / 256 MiB, carved from the task size) that scrapes the Fineract Prometheus actuator on `localhost:<container_port>` and exports an allowlist of JVM, Hikari and HTTP series with the `awsemf` exporter. EMF events go through CloudWatch Logs (`logs:PutLogEvents`) to the module-created log group `/ecs/<name>/metrics`, and CloudWatch extracts the metrics into `app_metrics_namespace` (default `Fineract/<name>`) with a `service` dimension; there is no `cloudwatch:PutMetricData`. A policy limited to `logs:CreateLogStream`, `logs:PutLogEvents` and `logs:DescribeLogStreams` on that log group is attached to each module task role or, with `create_task_role = false`, to the caller's role. The image must expose the `prometheus` actuator endpoint. A listener rule `actuator_deny` (priority 1) returns 404 for `/fineract-provider/actuator/prometheus*` on the public listener. With it off none of this is created.
+ * With `enable_app_metrics = true` each enabled long-running service gets a non-essential ADOT collector container (64 cpu / 256 MiB, carved from the task size) that scrapes the Fineract Prometheus actuator on `localhost:<app_metrics_management_port>` and exports an allowlist of JVM, Hikari and HTTP series with the `awsemf` exporter. EMF events go through CloudWatch Logs (`logs:PutLogEvents`) to the module-created log group `/ecs/<name>/metrics`, and CloudWatch extracts the metrics into `app_metrics_namespace` (default `Fineract/<name>`) with a `service` dimension; there is no `cloudwatch:PutMetricData`. A policy limited to `logs:CreateLogStream`, `logs:PutLogEvents` and `logs:DescribeLogStreams` on that log group is attached to each module task role or, with `create_task_role = false`, to the caller's role. The actuator is served on a task-local management port (`MANAGEMENT_SERVER_PORT`, default 8081) that has no port mapping, target group or security group rule, so it is unreachable from the ALB; the main port returns 404 for `/fineract-provider/actuator/*`. An ALB path rule is not used because percent-encoded paths such as `/fineract-provider/actuator/%70rometheus` bypass it (Spring decodes the path). The module also sets `MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_INCLUDE=*` and `MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_ADDITIONAL_PATH=server:/healthz`, which serves the health group on the main port at `/fineract-provider/healthz` (`app_metrics_healthcheck_path`); the ALB target groups, the default container health check and the admin-password sidecar use that path instead of `healthcheck_path`. The image must expose the `prometheus` actuator endpoint: the caller must add `prometheus` to `FINERACT_MANAGEMENT_ENDPOINT_WEB_EXPOSURE_INCLUDE` in `env`. The scrape keeps only the allowlisted metric names to limit EMF log ingestion, and each task writes its own log stream `<service>/<task id>` (the collector's `resource_detection` processor with the `ecs` detector supplies the task id; without it `{TaskId}` resolves to `undefined`). With it off none of this is created.
  */
 
 module "alb_sg" {
@@ -93,7 +93,7 @@ module "alb" {
         create_attachment = false
         health_check = {
           enabled             = true
-          path                = var.healthcheck_path
+          path                = local.effective_healthcheck_path
           matcher             = "200-399"
           interval            = 60
           timeout             = 5
@@ -111,7 +111,7 @@ module "alb" {
         create_attachment = false
         health_check = {
           enabled             = true
-          path                = var.healthcheck_path
+          path                = local.effective_healthcheck_path
           matcher             = "200-399"
           interval            = 60
           timeout             = 5
@@ -129,7 +129,7 @@ module "alb" {
         create_attachment = false
         health_check = {
           enabled             = true
-          path                = var.healthcheck_path
+          path                = local.effective_healthcheck_path
           matcher             = "200-399"
           interval            = 60
           timeout             = 5
@@ -156,27 +156,6 @@ module "alb" {
         }
         rules = merge(
           {},
-          var.enable_app_metrics ? {
-            actuator_deny = {
-              priority = local.listener_rule_priority.actuator_deny
-              actions = [
-                {
-                  fixed_response = {
-                    content_type = "text/plain"
-                    message_body = "Not Found"
-                    status_code  = "404"
-                  }
-                }
-              ]
-              conditions = [
-                {
-                  path_pattern = {
-                    values = ["/fineract-provider/actuator/prometheus*"]
-                  }
-                }
-              ]
-            }
-          } : {},
           local.reader_enabled ? {
             reader_get = {
               priority = local.listener_rule_priority.reader_get
@@ -402,7 +381,7 @@ module "ecs_container_definition" {
   ]
 
   environment = [
-    for key, value in each.value.env : {
+    for key, value in merge(each.value.env, each.key != "migration" ? local.app_metrics_env : {}) : {
       name  = key
       value = value
     }
@@ -457,7 +436,7 @@ module "app_metrics_collector" {
     options = {
       awslogs-group         = aws_cloudwatch_log_group.fineract.name
       awslogs-region        = var.aws_region
-      awslogs-stream-prefix = "otel"
+      awslogs-stream-prefix = "otel-${each.key}"
     }
   }
 }
@@ -480,7 +459,7 @@ module "admin_password_container" {
 
   environment = [
     { name = "BASE_URL", value = "http://localhost:${var.container_port}" },
-    { name = "HEALTH_PATH", value = var.healthcheck_path },
+    { name = "HEALTH_PATH", value = local.effective_healthcheck_path },
     { name = "TENANT", value = var.fineract_default_tenant },
   ]
 
