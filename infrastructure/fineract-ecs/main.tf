@@ -58,7 +58,7 @@ module "tasks_sg" {
 
 module "alb" {
   source  = "terraform-aws-modules/alb/aws"
-  version = "10.5.0"
+  version = "10.5.2"
 
   name               = coalesce(var.alb_name, var.name)
   load_balancer_type = "application"
