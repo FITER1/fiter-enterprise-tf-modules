@@ -3,7 +3,7 @@
 
 A generic ECS Fargate service attached to an existing ALB listener (for example the `alb_listener_arn` of `fineract-ecs`) through a path-scoped listener rule. Bring-your-own cluster, VPC, subnets and ALB.
 
-`name` is used verbatim for IAM roles (no `name_prefix`), so keep it within the 64-character IAM role limit. `listener_rule_priority` must be above 50 because `fineract-ecs` reserves 5, 15 and 50.
+`name` is used verbatim for IAM roles (no `name_prefix`), so keep it within the 64-character IAM role limit. `listener_rule_priority` must be above 50 because `fineract-ecs` reserves 1, 5, 15 and 50.
 
 ## Requirements
 
@@ -32,6 +32,10 @@ locals {
   public_subnets  = ["subnet-11111111", "subnet-22222222"]
   private_subnets = ["subnet-33333333", "subnet-44444444"]
   ecs_cluster_arn = "arn:aws:ecs:us-east-2:111111111111:cluster/example"
+}
+
+resource "aws_sns_topic" "alarms" {
+  name = "webapp-alarms"
 }
 
 module "fineract" {
@@ -121,6 +125,7 @@ module "webapp" {
   path_patterns          = ["/*"]
   listener_rule_priority = 100
   health_check_path      = "/"
+  alarm_actions          = [aws_sns_topic.alarms.arn]
 
   environment = {
     FINERACT_API_URL = "http://${module.fineract.alb_dns_name}"
@@ -141,6 +146,10 @@ module "webapp" {
 | Name | Type |
 |------|------|
 | [aws_cloudwatch_log_group.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_cloudwatch_metric_alarm.no_healthy_hosts](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.service](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.target_5xx](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.unhealthy_hosts](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
 | [aws_iam_role_policy.secrets](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_lb_listener_rule.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lb_listener_rule) | resource |
 | [aws_lb_target_group.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lb_target_group) | resource |
@@ -152,6 +161,12 @@ module "webapp" {
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
+| <a name="input_alarm_5xx_datapoints_to_alarm"></a> [alarm\_5xx\_datapoints\_to\_alarm](#input\_alarm\_5xx\_datapoints\_to\_alarm) | Number of 60-second periods, out of alarm\_evaluation\_periods, that must breach for the target 5xx alarm to fire (M of N). Capped at alarm\_evaluation\_periods. | `number` | `3` | no |
+| <a name="input_alarm_actions"></a> [alarm\_actions](#input\_alarm\_actions) | ARNs notified (for example SNS topics) when a CloudWatch alarm fires. When empty, no alarms are created. | `list(string)` | `[]` | no |
+| <a name="input_alarm_alb_5xx_threshold"></a> [alarm\_alb\_5xx\_threshold](#input\_alarm\_alb\_5xx\_threshold) | Target 5xx responses per 60-second period above which the target 5xx alarm fires. | `number` | `10` | no |
+| <a name="input_alarm_cpu_threshold"></a> [alarm\_cpu\_threshold](#input\_alarm\_cpu\_threshold) | Average service CPU utilization percentage that triggers the CPU alarm. | `number` | `80` | no |
+| <a name="input_alarm_evaluation_periods"></a> [alarm\_evaluation\_periods](#input\_alarm\_evaluation\_periods) | Number of 60-second periods evaluated for each alarm. | `number` | `5` | no |
+| <a name="input_alarm_memory_threshold"></a> [alarm\_memory\_threshold](#input\_alarm\_memory\_threshold) | Average service memory utilization percentage that triggers the memory alarm. | `number` | `80` | no |
 | <a name="input_alb_listener_arn"></a> [alb\_listener\_arn](#input\_alb\_listener\_arn) | ARN of the existing ALB listener the listener rule attaches to. | `string` | n/a | yes |
 | <a name="input_alb_security_group_id"></a> [alb\_security\_group\_id](#input\_alb\_security\_group\_id) | Security group ID of the ALB; the only source allowed to reach the tasks on container\_port. | `string` | n/a | yes |
 | <a name="input_assign_public_ip"></a> [assign\_public\_ip](#input\_assign\_public\_ip) | Assign a public IP to the tasks. | `bool` | `false` | no |
@@ -165,7 +180,7 @@ module "webapp" {
 | <a name="input_health_check_path"></a> [health\_check\_path](#input\_health\_check\_path) | Target group health check path. | `string` | `"/"` | no |
 | <a name="input_host_headers"></a> [host\_headers](#input\_host\_headers) | Optional host headers the listener rule also requires. | `list(string)` | `[]` | no |
 | <a name="input_image"></a> [image](#input\_image) | Container image. | `string` | n/a | yes |
-| <a name="input_listener_rule_priority"></a> [listener\_rule\_priority](#input\_listener\_rule\_priority) | Listener rule priority. Must be above 50: fineract-ecs reserves 5, 15 and 50. | `number` | n/a | yes |
+| <a name="input_listener_rule_priority"></a> [listener\_rule\_priority](#input\_listener\_rule\_priority) | Listener rule priority. Must be above 50: fineract-ecs reserves 1, 5, 15 and 50. | `number` | n/a | yes |
 | <a name="input_log_retention_in_days"></a> [log\_retention\_in\_days](#input\_log\_retention\_in\_days) | CloudWatch log retention in days. | `number` | `30` | no |
 | <a name="input_memory"></a> [memory](#input\_memory) | Task memory in MiB. | `number` | `512` | no |
 | <a name="input_name"></a> [name](#input\_name) | Service name. Used verbatim for the service, task role, task execution role, task security group and log group (no name\_prefix). | `string` | n/a | yes |
@@ -183,6 +198,7 @@ module "webapp" {
 | <a name="output_service_arn"></a> [service\_arn](#output\_service\_arn) | ECS service ARN. |
 | <a name="output_service_name"></a> [service\_name](#output\_service\_name) | ECS service name. |
 | <a name="output_target_group_arn"></a> [target\_group\_arn](#output\_target\_group\_arn) | Target group ARN. |
+| <a name="output_target_group_arn_suffix"></a> [target\_group\_arn\_suffix](#output\_target\_group\_arn\_suffix) | Target group ARN suffix (CloudWatch TargetGroup dimension). |
 | <a name="output_task_role_arn"></a> [task\_role\_arn](#output\_task\_role\_arn) | Task role ARN. |
 | <a name="output_task_role_name"></a> [task\_role\_name](#output\_task\_role\_name) | Task role name. |
 | <a name="output_task_security_group_id"></a> [task\_security\_group\_id](#output\_task\_security\_group\_id) | Task security group ID. |

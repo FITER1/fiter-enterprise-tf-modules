@@ -13,6 +13,11 @@ output "target_group_arn" {
   value       = aws_lb_target_group.this.arn
 }
 
+output "target_group_arn_suffix" {
+  description = "Target group ARN suffix (CloudWatch TargetGroup dimension)."
+  value       = aws_lb_target_group.this.arn_suffix
+}
+
 output "task_security_group_id" {
   description = "Task security group ID."
   value       = aws_security_group.tasks.id

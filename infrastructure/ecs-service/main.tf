@@ -3,7 +3,7 @@
  *
  * A generic ECS Fargate service attached to an existing ALB listener (for example the `alb_listener_arn` of `fineract-ecs`) through a path-scoped listener rule. Bring-your-own cluster, VPC, subnets and ALB.
  *
- * `name` is used verbatim for IAM roles (no `name_prefix`), so keep it within the 64-character IAM role limit. `listener_rule_priority` must be above 50 because `fineract-ecs` reserves 5, 15 and 50.
+ * `name` is used verbatim for IAM roles (no `name_prefix`), so keep it within the 64-character IAM role limit. `listener_rule_priority` must be above 50 because `fineract-ecs` reserves 1, 5, 15 and 50.
  */
 
 resource "aws_cloudwatch_log_group" "this" {

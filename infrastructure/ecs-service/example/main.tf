@@ -10,6 +10,10 @@ locals {
   ecs_cluster_arn = "arn:aws:ecs:us-east-2:111111111111:cluster/example"
 }
 
+resource "aws_sns_topic" "alarms" {
+  name = "webapp-alarms"
+}
+
 module "fineract" {
   source = "../../fineract-ecs"
 
@@ -97,6 +101,7 @@ module "webapp" {
   path_patterns          = ["/*"]
   listener_rule_priority = 100
   health_check_path      = "/"
+  alarm_actions          = [aws_sns_topic.alarms.arn]
 
   environment = {
     FINERACT_API_URL = "http://${module.fineract.alb_dns_name}"

@@ -142,3 +142,60 @@ run "min_below_one_rejected" {
 
   expect_failures = [var.autoscaling_min_capacity]
 }
+
+run "alarms_disabled_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.no_healthy_hosts) + length(aws_cloudwatch_metric_alarm.unhealthy_hosts) + length(aws_cloudwatch_metric_alarm.target_5xx) + length(aws_cloudwatch_metric_alarm.service) == 0
+    error_message = "Empty alarm_actions must plan zero alarms."
+  }
+}
+
+run "alarms_enabled" {
+  command = plan
+
+  variables {
+    cluster_arn   = "arn:aws:ecs:us-east-1:123456789012:cluster/test"
+    alarm_actions = ["arn:aws:sns:us-east-1:123456789012:alarms"]
+  }
+
+  override_resource {
+    target          = aws_lb_target_group.this
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/ecs-abc/0123456789abcdef"
+      arn_suffix = "targetgroup/ecs-abc/0123456789abcdef"
+    }
+  }
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.no_healthy_hosts) == 1 && length(aws_cloudwatch_metric_alarm.unhealthy_hosts) == 1 && length(aws_cloudwatch_metric_alarm.target_5xx) == 1 && join(",", sort(keys(aws_cloudwatch_metric_alarm.service))) == "cpu,memory"
+    error_message = "Alarms must be exactly no-healthy-hosts, unhealthy-hosts, target-5xx, cpu and memory."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.no_healthy_hosts[0].treat_missing_data == "breaching"
+    error_message = "no-healthy-hosts must treat missing data as breaching."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.no_healthy_hosts[0].dimensions["LoadBalancer"] == "app/test/abc" && aws_cloudwatch_metric_alarm.unhealthy_hosts[0].dimensions["LoadBalancer"] == "app/test/abc" && aws_cloudwatch_metric_alarm.target_5xx[0].dimensions["LoadBalancer"] == "app/test/abc"
+    error_message = "LoadBalancer dimension must be the app/NAME/ID suffix of alb_listener_arn."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.no_healthy_hosts[0].dimensions["TargetGroup"] == "targetgroup/ecs-abc/0123456789abcdef" && aws_cloudwatch_metric_alarm.unhealthy_hosts[0].dimensions["TargetGroup"] == "targetgroup/ecs-abc/0123456789abcdef" && aws_cloudwatch_metric_alarm.target_5xx[0].dimensions["TargetGroup"] == "targetgroup/ecs-abc/0123456789abcdef"
+    error_message = "TargetGroup dimension must be the target group arn_suffix."
+  }
+
+  assert {
+    condition     = alltrue([for k, a in aws_cloudwatch_metric_alarm.service : a.dimensions["ClusterName"] == "test" && a.dimensions["ServiceName"] == "webapp"])
+    error_message = "ClusterName must come from cluster_arn and ServiceName from name."
+  }
+
+  assert {
+    condition     = output.target_group_arn_suffix == "targetgroup/ecs-abc/0123456789abcdef"
+    error_message = "target_group_arn_suffix output must expose the target group arn_suffix."
+  }
+}

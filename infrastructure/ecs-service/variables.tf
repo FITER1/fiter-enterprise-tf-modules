@@ -61,7 +61,7 @@ variable "host_headers" {
 }
 
 variable "listener_rule_priority" {
-  description = "Listener rule priority. Must be above 50: fineract-ecs reserves 5, 15 and 50."
+  description = "Listener rule priority. Must be above 50: fineract-ecs reserves 1, 5, 15 and 50."
   type        = number
 
   validation {
@@ -139,6 +139,77 @@ variable "log_retention_in_days" {
   description = "CloudWatch log retention in days."
   type        = number
   default     = 30
+}
+
+variable "alarm_actions" {
+  description = "ARNs notified (for example SNS topics) when a CloudWatch alarm fires. When empty, no alarms are created."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for arn in var.alarm_actions : length(trimspace(arn)) > 0])
+    error_message = "alarm_actions must not contain empty strings."
+  }
+}
+
+variable "alarm_alb_5xx_threshold" {
+  description = "Target 5xx responses per 60-second period above which the target 5xx alarm fires."
+  type        = number
+  default     = 10
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_alb_5xx_threshold >= 0
+    error_message = "alarm_alb_5xx_threshold must be >= 0."
+  }
+}
+
+variable "alarm_cpu_threshold" {
+  description = "Average service CPU utilization percentage that triggers the CPU alarm."
+  type        = number
+  default     = 80
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_cpu_threshold >= 0 && var.alarm_cpu_threshold <= 100
+    error_message = "alarm_cpu_threshold must be between 0 and 100."
+  }
+}
+
+variable "alarm_memory_threshold" {
+  description = "Average service memory utilization percentage that triggers the memory alarm."
+  type        = number
+  default     = 80
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_memory_threshold >= 0 && var.alarm_memory_threshold <= 100
+    error_message = "alarm_memory_threshold must be between 0 and 100."
+  }
+}
+
+variable "alarm_evaluation_periods" {
+  description = "Number of 60-second periods evaluated for each alarm."
+  type        = number
+  default     = 5
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_evaluation_periods >= 1 && floor(var.alarm_evaluation_periods) == var.alarm_evaluation_periods && var.alarm_evaluation_periods <= 1440
+    error_message = "alarm_evaluation_periods must be an integer between 1 and 1440."
+  }
+}
+
+variable "alarm_5xx_datapoints_to_alarm" {
+  description = "Number of 60-second periods, out of alarm_evaluation_periods, that must breach for the target 5xx alarm to fire (M of N). Capped at alarm_evaluation_periods."
+  type        = number
+  default     = 3
+  nullable    = false
+
+  validation {
+    condition     = var.alarm_5xx_datapoints_to_alarm >= 1 && floor(var.alarm_5xx_datapoints_to_alarm) == var.alarm_5xx_datapoints_to_alarm
+    error_message = "alarm_5xx_datapoints_to_alarm must be an integer of at least 1."
+  }
 }
 
 variable "tags" {
