@@ -130,7 +130,7 @@ resource "aws_vpc_security_group_egress_rule" "all" {
 
 module "service" {
   source  = "terraform-aws-modules/ecs/aws//modules/service"
-  version = "6.9.0"
+  version = "6.12.0"
 
   name        = var.name
   cluster_arn = var.cluster_arn
@@ -175,7 +175,7 @@ module "service" {
 
 module "container_definition" {
   source  = "terraform-aws-modules/ecs/aws//modules/container-definition"
-  version = "6.9.0"
+  version = "6.12.0"
 
   name  = var.name
   image = var.image
