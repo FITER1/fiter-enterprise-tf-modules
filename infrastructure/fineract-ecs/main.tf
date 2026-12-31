@@ -260,7 +260,7 @@ module "task_exec_role" {
 
 module "ecs_services" {
   source  = "terraform-aws-modules/ecs/aws//modules/service"
-  version = "6.9.0"
+  version = "6.12.0"
 
   for_each = { for service, config in local.services : service => config if config.enabled && service != "migration" }
 
@@ -342,7 +342,7 @@ module "ecs_services" {
 
 module "ecs_container_definition" {
   source  = "terraform-aws-modules/ecs/aws//modules/container-definition"
-  version = "6.9.0"
+  version = "6.12.0"
 
   for_each = { for service, config in local.services : service => config if config.enabled }
 
@@ -396,7 +396,7 @@ module "ecs_container_definition" {
 
 module "admin_password_container" {
   source  = "terraform-aws-modules/ecs/aws//modules/container-definition"
-  version = "6.9.0"
+  version = "6.12.0"
 
   count = local.admin_password_enabled ? 1 : 0
 

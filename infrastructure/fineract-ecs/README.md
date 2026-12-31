@@ -243,11 +243,11 @@ module "fineract_ecs" {
 
 | Name | Source | Version |
 |------|--------|---------|
-| <a name="module_admin_password_container"></a> [admin\_password\_container](#module\_admin\_password\_container) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
+| <a name="module_admin_password_container"></a> [admin\_password\_container](#module\_admin\_password\_container) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.12.0 |
 | <a name="module_alb"></a> [alb](#module\_alb) | terraform-aws-modules/alb/aws | 10.5.0 |
 | <a name="module_alb_sg"></a> [alb\_sg](#module\_alb\_sg) | terraform-aws-modules/security-group/aws | 5.3.1 |
-| <a name="module_ecs_container_definition"></a> [ecs\_container\_definition](#module\_ecs\_container\_definition) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
-| <a name="module_ecs_services"></a> [ecs\_services](#module\_ecs\_services) | terraform-aws-modules/ecs/aws//modules/service | 6.9.0 |
+| <a name="module_ecs_container_definition"></a> [ecs\_container\_definition](#module\_ecs\_container\_definition) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.12.0 |
+| <a name="module_ecs_services"></a> [ecs\_services](#module\_ecs\_services) | terraform-aws-modules/ecs/aws//modules/service | 6.12.0 |
 | <a name="module_task_exec_role"></a> [task\_exec\_role](#module\_task\_exec\_role) | terraform-aws-modules/iam/aws//modules/iam-role | 6.0.1 |
 | <a name="module_tasks_sg"></a> [tasks\_sg](#module\_tasks\_sg) | terraform-aws-modules/security-group/aws | 5.3.1 |
 
