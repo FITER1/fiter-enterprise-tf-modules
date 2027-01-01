@@ -231,7 +231,7 @@ resource "aws_cloudwatch_log_group" "fineract" {
 
 module "task_exec_role" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role"
-  version = "6.0.1"
+  version = "6.12.0"
 
   name            = "${var.name}-ecs-task-exec"
   use_name_prefix = false
