@@ -134,7 +134,7 @@ module "webapp" {
 |------|--------|---------|
 | <a name="module_container_definition"></a> [container\_definition](#module\_container\_definition) | terraform-aws-modules/ecs/aws//modules/container-definition | 6.9.0 |
 | <a name="module_service"></a> [service](#module\_service) | terraform-aws-modules/ecs/aws//modules/service | 6.9.0 |
-| <a name="module_task_exec_role"></a> [task\_exec\_role](#module\_task\_exec\_role) | terraform-aws-modules/iam/aws//modules/iam-role | 6.0.1 |
+| <a name="module_task_exec_role"></a> [task\_exec\_role](#module\_task\_exec\_role) | terraform-aws-modules/iam/aws//modules/iam-role | 6.12.0 |
 
 ## Resources
 
