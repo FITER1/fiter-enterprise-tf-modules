@@ -118,7 +118,7 @@ module "dashboard" {
   services = {
     writer = {
       service_name            = "fineract-writer"
-      target_group_arn_suffix = module.fineract.target_group_arn_suffixes["writer"]
+      target_group_arn_suffix = module.fineract.service_target_group_arn_suffixes["writer"]
     }
   }
 }
