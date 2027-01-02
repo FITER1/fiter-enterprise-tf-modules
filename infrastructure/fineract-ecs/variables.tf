@@ -305,7 +305,7 @@ variable "database_port" {
 }
 
 variable "container_healthcheck_command" {
-  description = "Override for the ECS container health check command. When null, busybox wget is run against container_port and healthcheck_path; set this for images without busybox/wget."
+  description = "Override for the ECS container health check command. When null, busybox wget is run against container_port and healthcheck_path (app_metrics_healthcheck_path when enable_app_metrics is true); set this for images without busybox/wget."
   type        = list(string)
   default     = null
 
@@ -316,7 +316,7 @@ variable "container_healthcheck_command" {
 }
 
 variable "healthcheck_path" {
-  description = "HTTP path used by the ALB target group health checks and the default container health check. Must start with / and contain no single quote."
+  description = "HTTP path used by the ALB target group health checks and the default container health check; with enable_app_metrics, app_metrics_healthcheck_path is used instead. Must start with / and contain no single quote."
   type        = string
 
   validation {
@@ -503,4 +503,60 @@ variable "admin_password_sidecar_image" {
   type        = string
   default     = "badouralix/curl-jq:alpine@sha256:d51127c25948d1e3008903970d7aab91444c930f831ada62896415c3ba4f25dd"
   nullable    = false
+}
+
+variable "enable_app_metrics" {
+  description = "Run an ADOT collector sidecar in each long-running service that scrapes the Fineract Prometheus actuator on localhost and writes allowlisted metrics as EMF events to the module log group /ecs/<name>/metrics, and move the actuator to a task-local management port with a health additional path (healthcheck paths switch to app_metrics_healthcheck_path). The caller must expose the prometheus endpoint (FINERACT_MANAGEMENT_ENDPOINT_WEB_EXPOSURE_INCLUDE)."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "app_metrics_namespace" {
+  description = "CloudWatch namespace for the app metrics. Null uses Fineract/<name>."
+  type        = string
+  default     = null
+}
+
+variable "app_metrics_collector_image" {
+  description = "ADOT collector image for the app-metrics sidecar (needs the prometheus receiver and awsemf exporter)."
+  type        = string
+  default     = "public.ecr.aws/aws-observability/aws-otel-collector:v0.52.0"
+  nullable    = false
+}
+
+variable "app_metrics_management_port" {
+  description = "Task-local Spring management port serving the actuator when enable_app_metrics is true (MANAGEMENT_SERVER_PORT). Not published through port mappings, target groups or security groups."
+  type        = number
+  default     = 8081
+  nullable    = false
+
+  validation {
+    condition     = var.app_metrics_management_port >= 1 && var.app_metrics_management_port <= 65535 && floor(var.app_metrics_management_port) == var.app_metrics_management_port && var.app_metrics_management_port != var.container_port
+    error_message = "app_metrics_management_port must be an integer port between 1 and 65535 that differs from container_port."
+  }
+}
+
+variable "app_metrics_healthcheck_path" {
+  description = "Health path served on container_port by the additional-path health group (server:/healthz under the Fineract context path) when enable_app_metrics is true; change only if the image context path is not /fineract-provider; replaces healthcheck_path for the ALB target groups, the default container health check and the admin-password sidecar. Must start with / and contain no single quote."
+  type        = string
+  default     = "/fineract-provider/healthz"
+  nullable    = false
+
+  validation {
+    condition     = startswith(var.app_metrics_healthcheck_path, "/") && !strcontains(var.app_metrics_healthcheck_path, "'")
+    error_message = "app_metrics_healthcheck_path must start with / and must not contain a single quote."
+  }
+}
+
+variable "health_check_grace_period_seconds" {
+  description = "Seconds ECS ignores load balancer health checks after a task starts; Fineract boot takes about 4-5 minutes."
+  type        = number
+  default     = 600
+  nullable    = false
+
+  validation {
+    condition     = var.health_check_grace_period_seconds >= 0 && var.health_check_grace_period_seconds <= 2147483647
+    error_message = "health_check_grace_period_seconds must be between 0 and 2147483647."
+  }
 }

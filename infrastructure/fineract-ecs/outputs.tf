@@ -38,6 +38,16 @@ output "target_group_arns" {
   value       = { for key, tg in module.alb.target_groups : key => tg.arn }
 }
 
+output "alb_arn_suffix" {
+  description = "ARN suffix of the Application Load Balancer (CloudWatch LoadBalancer dimension)."
+  value       = module.alb.arn_suffix
+}
+
+output "target_group_arn_suffixes" {
+  description = "Target group ARN suffixes (CloudWatch TargetGroup dimension) keyed by service type (reader and batch only when enabled)."
+  value       = { for key, tg in module.alb.target_groups : key => tg.arn_suffix }
+}
+
 output "tasks_security_group_id" {
   description = "Security group ID for ECS tasks."
   value       = module.tasks_sg.security_group_id
@@ -56,6 +66,11 @@ output "ecs_cluster_arn" {
 output "ecs_service_arns" {
   description = "ECS service ARNs keyed by service name."
   value       = { for key, service in module.ecs_services : key => service.id }
+}
+
+output "service_target_group_arn_suffixes" {
+  description = "Target group ARN suffix per ECS service, keyed like ecs_service_arns (null for services without a target group, such as batch_worker when batch_manager is enabled)."
+  value       = { for key, service in module.ecs_services : key => local.services[key].attach_lb ? module.alb.target_groups[local.services[key].target_group].arn_suffix : null }
 }
 
 output "service_desired_counts" {
@@ -77,4 +92,14 @@ output "migration_run_command" {
     "--launch-type FARGATE",
     "--network-configuration \"awsvpcConfiguration={subnets=[${join(",", var.private_subnet_ids)}],securityGroups=[${module.tasks_sg.security_group_id}],assignPublicIp=${var.assign_public_ip ? "ENABLED" : "DISABLED"}}\"",
   ]) : null
+}
+
+output "alarm_arns" {
+  description = "ARNs of every CloudWatch metric alarm created by this module (empty when alarm_actions is empty)."
+  value = concat(
+    [for key in sort(keys(aws_cloudwatch_metric_alarm.alb_5xx)) : aws_cloudwatch_metric_alarm.alb_5xx[key].arn],
+    [for key in sort(keys(aws_cloudwatch_metric_alarm.unhealthy_hosts)) : aws_cloudwatch_metric_alarm.unhealthy_hosts[key].arn],
+    [for key in sort(keys(aws_cloudwatch_metric_alarm.healthy_hosts)) : aws_cloudwatch_metric_alarm.healthy_hosts[key].arn],
+    [for key in sort(keys(aws_cloudwatch_metric_alarm.service)) : aws_cloudwatch_metric_alarm.service[key].arn],
+  )
 }

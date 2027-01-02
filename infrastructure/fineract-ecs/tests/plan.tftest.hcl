@@ -90,6 +90,15 @@ variables {
 run "defaults" {
   command = plan
 
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["batch"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/batch/0123456789abcdef"
+      arn_suffix = "targetgroup/batch/0123456789abcdef"
+    }
+  }
+
   # The service submodule does not output its network configuration and
   # nested module resources are not addressable from tests, so subnets cannot
   # be asserted on the planned aws_ecs_service. Assert on the inputs wired
@@ -102,6 +111,11 @@ run "defaults" {
   assert {
     condition     = toset(keys(module.ecs_services)) == toset(["writer", "reader", "batch_worker"])
     error_message = "Only enabled services (writer, reader, batch_worker) should be planned."
+  }
+
+  assert {
+    condition     = toset(keys(output.service_target_group_arn_suffixes)) == toset(keys(output.ecs_service_arns)) && output.service_target_group_arn_suffixes.batch_worker == "targetgroup/batch/0123456789abcdef"
+    error_message = "Without a manager the batch worker maps to the batch target group."
   }
 
   assert {
@@ -516,6 +530,33 @@ run "healthcheck_command_follows_container_port" {
 run "manager_and_worker_enabled" {
   command = plan
 
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["writer"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/writer/0123456789abcdef"
+      arn_suffix = "targetgroup/writer/0123456789abcdef"
+    }
+  }
+
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["reader"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/reader/0123456789abcdef"
+      arn_suffix = "targetgroup/reader/0123456789abcdef"
+    }
+  }
+
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["batch"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/batch/0123456789abcdef"
+      arn_suffix = "targetgroup/batch/0123456789abcdef"
+    }
+  }
+
   variables {
     instances = {
       reader = {
@@ -583,6 +624,21 @@ run "manager_and_worker_enabled" {
   assert {
     condition     = !local.services.batch_worker.attach_lb && local.services.batch_worker.target_group == null && contains(keys(module.ecs_services), "batch_worker")
     error_message = "Batch worker must not attach to a target group when the manager is enabled."
+  }
+
+  assert {
+    condition     = toset(keys(output.service_target_group_arn_suffixes)) == toset(keys(output.ecs_service_arns)) && toset(keys(output.ecs_service_arns)) == toset(["writer", "reader", "batch_manager", "batch_worker"])
+    error_message = "service_target_group_arn_suffixes must have the same keys as ecs_service_arns."
+  }
+
+  assert {
+    condition = (
+      output.service_target_group_arn_suffixes.batch_worker == null &&
+      output.service_target_group_arn_suffixes.batch_manager == "targetgroup/batch/0123456789abcdef" &&
+      output.service_target_group_arn_suffixes.writer == "targetgroup/writer/0123456789abcdef" &&
+      output.service_target_group_arn_suffixes.reader == "targetgroup/reader/0123456789abcdef"
+    )
+    error_message = "Batch worker has no target group when the manager is enabled; the others map to their target group."
   }
 }
 
@@ -794,6 +850,11 @@ run "alarms_absent_by_default" {
     condition     = length(aws_cloudwatch_metric_alarm.alb_5xx) == 0 && length(aws_cloudwatch_metric_alarm.unhealthy_hosts) == 0 && length(aws_cloudwatch_metric_alarm.healthy_hosts) == 0 && length(aws_cloudwatch_metric_alarm.service) == 0
     error_message = "No alarms may be planned when alarm_actions is empty."
   }
+
+  assert {
+    condition     = length(output.alarm_arns) == 0
+    error_message = "alarm_arns must be empty when alarms are off."
+  }
 }
 
 run "alarms_writer_only" {
@@ -873,6 +934,11 @@ run "alarms_writer_only" {
   assert {
     condition     = toset(keys(aws_cloudwatch_metric_alarm.service)) == toset(["writer-cpu", "writer-memory"])
     error_message = "Only writer CPU and memory alarms expected; disabled services and migration get none."
+  }
+
+  assert {
+    condition     = length(output.alarm_arns) == 6
+    error_message = "alarm_arns must list the six writer-only alarms."
   }
 
   assert {
@@ -982,6 +1048,11 @@ run "alarms_all_services" {
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.service) == 8 && !contains(keys(aws_cloudwatch_metric_alarm.service), "migration-cpu")
     error_message = "CPU and memory alarms for the four services, none for migration."
+  }
+
+  assert {
+    condition     = length(output.alarm_arns) == 16
+    error_message = "alarm_arns must list all sixteen alarms."
   }
 }
 
@@ -1483,8 +1554,87 @@ run "grace_period_only_with_load_balancer" {
   }
 
   assert {
-    condition     = local.health_check_grace_period_seconds.writer == 60 && local.health_check_grace_period_seconds.reader == 60 && local.health_check_grace_period_seconds.batch_manager == 60
-    error_message = "Load-balanced services must set a health check grace period."
+    condition     = local.health_check_grace_period_seconds.writer == 600 && local.health_check_grace_period_seconds.reader == 600 && local.health_check_grace_period_seconds.batch_manager == 600
+    error_message = "Load-balanced services must default to a 600 second health check grace period."
+  }
+
+  assert {
+    condition     = local.health_check_grace_period_seconds.batch_worker == null
+    error_message = "A batch worker not attached to the load balancer (manager enabled) must not set a grace period."
+  }
+
+  assert {
+    condition     = local.health_check_grace_period_seconds.migration == null
+    error_message = "Migration task must not set a grace period."
+  }
+}
+
+run "grace_period_override" {
+  command = plan
+
+  variables {
+    health_check_grace_period_seconds = 900
+    instances = {
+      reader = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      writer = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchworker = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      batchmanager = {
+        enabled                           = true
+        replicas                          = 1
+        memory                            = 2048
+        cpu                               = 1024
+        autoscaling_enabled               = false
+        minReplicas                       = 1
+        maxReplicas                       = 1
+        targetCPUUtilizationPercentage    = 90
+        targetMemoryUtilizationPercentage = 90
+        env                               = {}
+      }
+      migration = {
+        enabled = false
+        memory  = 2048
+        cpu     = 1024
+        env     = {}
+      }
+    }
+  }
+
+  assert {
+    condition     = local.health_check_grace_period_seconds.writer == 900 && local.health_check_grace_period_seconds.reader == 900 && local.health_check_grace_period_seconds.batch_manager == 900
+    error_message = "Load-balanced services must use the overridden health check grace period."
   }
 
   assert {
@@ -2162,4 +2312,318 @@ run "admin_password_previous_secret_arn_without_suffix_rejected" {
   }
 
   expect_failures = [var.admin_password_previous_secret_arn]
+}
+
+run "app_metrics_absent_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(module.app_metrics_collector) == 0 && length(aws_cloudwatch_log_group.app_metrics) == 0
+    error_message = "Without enable_app_metrics there must be no collector container or EMF log group."
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.app_metrics_logs) == 0 && length(aws_iam_role_policy.caller_task_role_app_metrics) == 0
+    error_message = "Without enable_app_metrics there must be no EMF logs policy."
+  }
+
+  assert {
+    condition     = !contains(keys(module.ecs_services["writer"].container_definitions), "otel-collector")
+    error_message = "The writer task must have no collector container by default."
+  }
+
+  assert {
+    condition     = !contains(keys(module.alb.listener_rules), "main/actuator_deny") && length([for k, r in module.alb.listener_rules : k if r.priority == 1]) == 0
+    error_message = "No actuator listener rule at any time."
+  }
+
+  assert {
+    condition = (
+      length([for k, m in module.ecs_container_definition : k if length([for e in m.container_definition.environment : e if startswith(e.name, "MANAGEMENT_")]) > 0]) == 0 &&
+      module.alb.target_groups["writer"].health_check[0].path == var.healthcheck_path &&
+      module.alb.target_groups["reader"].health_check[0].path == var.healthcheck_path &&
+      module.alb.target_groups["batch"].health_check[0].path == var.healthcheck_path &&
+      strcontains(join(" ", module.ecs_container_definition["writer"].container_definition.healthCheck.command), var.healthcheck_path)
+    )
+    error_message = "With app metrics off there is no management env and every health path stays healthcheck_path."
+  }
+}
+
+run "app_metrics_enabled" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.app_metrics[0]
+    override_during = plan
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:/ecs/fineract/metrics"
+    }
+  }
+
+  variables {
+    enable_app_metrics = true
+  }
+
+  assert {
+    condition     = toset(keys(module.app_metrics_collector)) == toset(["writer", "reader", "batch_worker"]) && contains(keys(module.ecs_services["writer"].container_definitions), "otel-collector")
+    error_message = "Every enabled long-running service gets a collector container."
+  }
+
+  assert {
+    condition = (
+      module.app_metrics_collector["writer"].container_definition.essential == false &&
+      module.app_metrics_collector["writer"].container_definition.cpu == 64 &&
+      module.app_metrics_collector["writer"].container_definition.memory == 256 &&
+      module.app_metrics_collector["writer"].container_definition.image == "public.ecr.aws/aws-observability/aws-otel-collector:v0.52.0"
+    )
+    error_message = "Collector must be non-essential, 64 cpu / 256 memory, on the pinned image."
+  }
+
+  assert {
+    condition = (
+      module.app_metrics_collector["writer"].container_definition.logConfiguration.options["awslogs-group"] == "/ecs/fineract" &&
+      module.app_metrics_collector["writer"].container_definition.logConfiguration.options["awslogs-stream-prefix"] == "otel-writer" &&
+      module.app_metrics_collector["reader"].container_definition.logConfiguration.options["awslogs-stream-prefix"] == "otel-reader"
+    )
+    error_message = "Collector logs go to the module log group with prefix otel-<service>."
+  }
+
+  assert {
+    condition = (
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].static_configs[0].targets[0] == "localhost:8081" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metrics_path == "/actuator/prometheus" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].static_configs[0].labels.service == "writer" &&
+      yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.namespace == "Fineract/fineract" &&
+      yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.log_group_name == "/ecs/fineract/metrics" &&
+      yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.log_stream_name == "writer/{TaskId}" &&
+      yamldecode(local.app_metrics_config["writer"]).processors.resource_detection.detectors[0] == "ecs" &&
+      yamldecode(local.app_metrics_config["writer"]).service.pipelines.metrics.processors[0] == "resource_detection" &&
+      !strcontains(local.app_metrics_config["writer"], "$${")
+    )
+    error_message = "Collector config must scrape localhost, use the default namespace and EMF log group, and contain no interpolation."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_log_group.app_metrics[0].name == "/ecs/fineract/metrics" && aws_cloudwatch_log_group.app_metrics[0].retention_in_days == 90
+    error_message = "EMF log group must be /ecs/<name>/metrics with log_retention_in_days."
+  }
+
+  assert {
+    condition = (
+      toset(keys(aws_iam_role_policy.app_metrics_logs)) == toset(["writer", "reader", "batch_worker"]) &&
+      length(aws_iam_role_policy.caller_task_role_app_metrics) == 0 &&
+      toset(jsondecode(aws_iam_role_policy.app_metrics_logs["writer"].policy).Statement[0].Action) == toset(["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"])
+    )
+    error_message = "Module task roles get the logs policy without CreateLogGroup."
+  }
+
+  assert {
+    condition     = !contains(keys(module.alb.listener_rules), "main/actuator_deny") && length([for k, r in module.alb.listener_rules : k if r.priority == 1]) == 0
+    error_message = "No ALB listener rule at priority 1: the actuator is moved to the management port."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in ["writer", "reader", "batch_worker"] : (
+        one([for e in module.ecs_container_definition[s].container_definition.environment : e.value if e.name == "MANAGEMENT_SERVER_PORT"]) == "8081" &&
+        one([for e in module.ecs_container_definition[s].container_definition.environment : e.value if e.name == "MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_INCLUDE"]) == "*" &&
+        one([for e in module.ecs_container_definition[s].container_definition.environment : e.value if e.name == "MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_ADDITIONAL_PATH"]) == "server:/healthz" &&
+        length([for e in module.ecs_container_definition[s].container_definition.environment : e if e.name == "FINERACT_MANAGEMENT_ENDPOINT_WEB_EXPOSURE_INCLUDE"]) == 0
+      )
+    ])
+    error_message = "Every enabled service gets the management port and health-group env, and never the exposure include."
+  }
+
+  assert {
+    condition     = length([for pm in module.ecs_container_definition["writer"].container_definition.portMappings : pm if pm.containerPort != 8080]) == 0
+    error_message = "The management port must not be mapped."
+  }
+
+  assert {
+    condition = (
+      module.alb.target_groups["writer"].health_check[0].path == "/fineract-provider/healthz" &&
+      module.alb.target_groups["reader"].health_check[0].path == "/fineract-provider/healthz" &&
+      module.alb.target_groups["batch"].health_check[0].path == "/fineract-provider/healthz"
+    )
+    error_message = "Target group health checks must use app_metrics_healthcheck_path."
+  }
+
+  assert {
+    condition     = strcontains(join(" ", module.ecs_container_definition["writer"].container_definition.healthCheck.command), "localhost:8080/fineract-provider/healthz")
+    error_message = "Default container health check must use app_metrics_healthcheck_path."
+  }
+
+  assert {
+    condition = (
+      length(yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs) == 1 &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].action == "keep" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].source_labels[0] == "__name__" &&
+      strcontains(yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].regex, "http_server_requests_seconds(_count|_sum|_max)") &&
+      strcontains(yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].regex, "jvm_gc_pause_seconds(_count|_sum|_max)") &&
+      strcontains(yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].metric_relabel_configs[0].regex, "fineract_tenants_.*_hikaricp_connections_(active|pending|timeout_total)")
+    )
+    error_message = "The scrape must keep only the allowlisted metric names."
+  }
+
+  assert {
+    condition = (
+      toset(flatten([for d in yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.metric_declarations : d.metric_name_selectors])) == toset([
+        "jvm_memory_used_bytes", "jvm_gc_pause_seconds", "jvm_gc_pause_seconds_max", "jvm_threads_live_threads", "process_cpu_usage",
+        "hikaricp_connections_active", "hikaricp_connections_pending", "hikaricp_connections_timeout_total",
+        "^fineract_tenants_.*_hikaricp_connections_(active|pending|timeout_total)",
+        "http_server_requests_seconds", "http_server_requests_seconds_max",
+      ]) &&
+      toset([for d in yamldecode(local.app_metrics_config["writer"]).exporters.awsemf.metric_declarations : join(",", d.dimensions[0])]) == toset(["service,area", "service,gc", "service", "service,pool", "service,outcome,status"])
+    )
+    error_message = "metric_declarations must carry the allowlist and its dimension sets."
+  }
+
+}
+
+run "app_metrics_caller_role_policy" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.app_metrics[0]
+    override_during = plan
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:/ecs/fineract/metrics"
+    }
+  }
+
+  variables {
+    enable_app_metrics = true
+    create_task_role   = false
+    task_role_arn      = "arn:aws:iam::123456789012:role/path/fineract-task"
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.app_metrics_logs) == 0 && aws_iam_role_policy.caller_task_role_app_metrics[0].role == "fineract-task"
+    error_message = "The logs policy must land on the caller role name from task_role_arn."
+  }
+
+  assert {
+    condition     = length(jsondecode(aws_iam_role_policy.caller_task_role_app_metrics[0].policy).Statement[0].Resource) == 2
+    error_message = "Policy covers the log group and its log streams."
+  }
+}
+
+run "app_metrics_admin_sidecar_and_port_override" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.app_metrics[0]
+    override_during = plan
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:/ecs/fineract/metrics"
+    }
+  }
+
+  variables {
+    enable_app_metrics             = true
+    app_metrics_management_port    = 9090
+    enable_admin_password_rotation = true
+    admin_password_secret_arn      = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  assert {
+    condition     = one([for e in module.admin_password_container[0].container_definition.environment : e.value if e.name == "HEALTH_PATH"]) == "/fineract-provider/healthz"
+    error_message = "Admin-password sidecar must wait on app_metrics_healthcheck_path."
+  }
+
+  assert {
+    condition = (
+      one([for e in module.ecs_container_definition["writer"].container_definition.environment : e.value if e.name == "MANAGEMENT_SERVER_PORT"]) == "9090" &&
+      yamldecode(local.app_metrics_config["writer"]).receivers.prometheus.config.scrape_configs[0].static_configs[0].targets[0] == "localhost:9090"
+    )
+    error_message = "app_metrics_management_port must drive both the env and the scrape target."
+  }
+}
+
+run "app_metrics_admin_sidecar_off_keeps_healthcheck_path" {
+  command = plan
+
+  variables {
+    enable_admin_password_rotation = true
+    admin_password_secret_arn      = "arn:aws:secretsmanager:us-east-1:123456789012:secret:example/mifos-AbCdEf"
+  }
+
+  assert {
+    condition     = one([for e in module.admin_password_container[0].container_definition.environment : e.value if e.name == "HEALTH_PATH"]) == var.healthcheck_path
+    error_message = "With app metrics off the sidecar keeps healthcheck_path."
+  }
+}
+
+run "app_metrics_custom_healthcheck_command_untouched" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.app_metrics[0]
+    override_during = plan
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:/ecs/fineract/metrics"
+    }
+  }
+
+  variables {
+    enable_app_metrics            = true
+    container_healthcheck_command = ["CMD-SHELL", "true"]
+  }
+
+  assert {
+    condition     = module.ecs_container_definition["writer"].container_definition.healthCheck.command == tolist(["CMD-SHELL", "true"])
+    error_message = "container_healthcheck_command overrides the default command."
+  }
+}
+
+run "app_metrics_management_port_equal_container_port_rejected" {
+  command = plan
+
+  variables {
+    app_metrics_management_port = 8080
+  }
+
+  expect_failures = [var.app_metrics_management_port]
+}
+
+run "app_metrics_invalid_healthcheck_path_rejected" {
+  command = plan
+
+  variables {
+    app_metrics_healthcheck_path = "healthz"
+  }
+
+  expect_failures = [var.app_metrics_healthcheck_path]
+}
+
+run "arn_suffix_outputs" {
+  command = plan
+
+  override_resource {
+    target          = module.alb.aws_lb.this[0]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/fineract/0123456789abcdef"
+      arn_suffix = "app/fineract/0123456789abcdef"
+    }
+  }
+
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["writer"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/wr/0123456789abcdef"
+      arn_suffix = "targetgroup/wr/0123456789abcdef"
+    }
+  }
+
+  assert {
+    condition     = output.alb_arn_suffix == "app/fineract/0123456789abcdef"
+    error_message = "alb_arn_suffix must expose the ALB ARN suffix."
+  }
+
+  assert {
+    condition     = toset(keys(output.target_group_arn_suffixes)) == toset(["writer", "reader", "batch"]) && output.target_group_arn_suffixes["writer"] == "targetgroup/wr/0123456789abcdef"
+    error_message = "target_group_arn_suffixes must be keyed by enabled target group."
+  }
 }

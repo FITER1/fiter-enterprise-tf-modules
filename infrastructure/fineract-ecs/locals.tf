@@ -142,9 +142,11 @@ locals {
 
   worker_autoscaling_enabled = local.batch_worker_enabled && local.batch_manager_enabled && var.instances.batchworker.autoscaling_enabled
 
+  effective_healthcheck_path = var.enable_app_metrics ? var.app_metrics_healthcheck_path : var.healthcheck_path
+
   container_healthcheck_command = coalesce(
     var.container_healthcheck_command,
-    ["CMD-SHELL", "wget -q -O /dev/null 'http://localhost:${var.container_port}${var.healthcheck_path}' || exit 1"]
+    ["CMD-SHELL", "wget -q -O /dev/null 'http://localhost:${var.container_port}${local.effective_healthcheck_path}' || exit 1"]
   )
 
   # Lower number is evaluated first: /jobs* must precede the reader GET/HEAD rule.
@@ -154,6 +156,95 @@ locals {
     reader_get = 15
     writer     = 50
   }
+
+  app_metrics_log_group_name = "/ecs/${var.name}/metrics"
+  app_metrics_namespace      = coalesce(var.app_metrics_namespace, "Fineract/${var.name}")
+
+  app_metrics_env = var.enable_app_metrics ? {
+    MANAGEMENT_SERVER_PORT                              = tostring(var.app_metrics_management_port)
+    MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_INCLUDE         = "*"
+    MANAGEMENT_ENDPOINT_HEALTH_GROUP_LB_ADDITIONAL_PATH = "server:/healthz"
+  } : {}
+
+  app_metrics_config = {
+    for service, config in local.services : service => yamlencode({
+      receivers = {
+        prometheus = {
+          config = {
+            scrape_configs = [{
+              job_name        = "fineract"
+              scrape_interval = "60s"
+              metrics_path    = "/actuator/prometheus"
+              metric_relabel_configs = [{
+                source_labels = ["__name__"]
+                action        = "keep"
+                regex         = "jvm_memory_used_bytes|jvm_gc_pause_seconds(_count|_sum|_max)|jvm_threads_live_threads|process_cpu_usage|hikaricp_connections_(active|pending|timeout_total)|fineract_tenants_.*_hikaricp_connections_(active|pending|timeout_total)|http_server_requests_seconds(_count|_sum|_max)"
+              }]
+              static_configs = [{
+                targets = ["localhost:${var.app_metrics_management_port}"]
+                labels  = { service = service }
+              }]
+            }]
+          }
+        }
+      }
+      processors = {
+        resource_detection = {
+          detectors = ["ecs"]
+          timeout   = "2s"
+        }
+      }
+      exporters = {
+        awsemf = {
+          namespace               = local.app_metrics_namespace
+          region                  = var.aws_region
+          log_group_name          = local.app_metrics_log_group_name
+          log_stream_name         = "${service}/{TaskId}"
+          dimension_rollup_option = "NoDimensionRollup"
+          metric_declarations = [
+            { dimensions = [["service", "area"]], metric_name_selectors = ["jvm_memory_used_bytes"] },
+            { dimensions = [["service", "gc"]], metric_name_selectors = ["jvm_gc_pause_seconds", "jvm_gc_pause_seconds_max"] },
+            { dimensions = [["service"]], metric_name_selectors = ["jvm_threads_live_threads", "process_cpu_usage"] },
+            {
+              dimensions = [["service", "pool"]]
+              metric_name_selectors = [
+                "hikaricp_connections_active",
+                "hikaricp_connections_pending",
+                "hikaricp_connections_timeout_total",
+                "^fineract_tenants_.*_hikaricp_connections_(active|pending|timeout_total)",
+              ]
+            },
+            { dimensions = [["service", "outcome", "status"]], metric_name_selectors = ["http_server_requests_seconds", "http_server_requests_seconds_max"] },
+          ]
+        }
+      }
+      service = {
+        pipelines = {
+          metrics = {
+            receivers  = ["prometheus"]
+            processors = ["resource_detection"]
+            exporters  = ["awsemf"]
+          }
+        }
+      }
+    }) if config.enabled && service != "migration"
+  }
+
+  app_metrics_logs_policy = var.enable_app_metrics ? jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
+        "logs:DescribeLogStreams",
+      ]
+      Resource = [
+        aws_cloudwatch_log_group.app_metrics[0].arn,
+        "${aws_cloudwatch_log_group.app_metrics[0].arn}:*",
+      ]
+    }]
+  }) : null
 
   fineract_path_patterns = ["/fineract-provider", "/fineract-provider/*"]
 
@@ -235,7 +326,7 @@ locals {
     }
   }
 
-  health_check_grace_period_seconds = { for key, svc in local.services : key => svc.attach_lb ? 60 : null }
+  health_check_grace_period_seconds = { for key, svc in local.services : key => svc.attach_lb ? var.health_check_grace_period_seconds : null }
 
   admin_password_enabled = var.enable_admin_password_rotation
 
