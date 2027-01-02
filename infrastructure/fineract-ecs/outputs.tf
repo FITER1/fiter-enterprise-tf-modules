@@ -68,6 +68,11 @@ output "ecs_service_arns" {
   value       = { for key, service in module.ecs_services : key => service.id }
 }
 
+output "service_target_group_arn_suffixes" {
+  description = "Target group ARN suffix per ECS service, keyed like ecs_service_arns (null for services without a target group, such as batch_worker when batch_manager is enabled)."
+  value       = { for key, service in module.ecs_services : key => local.services[key].attach_lb ? module.alb.target_groups[local.services[key].target_group].arn_suffix : null }
+}
+
 output "service_desired_counts" {
   description = "Desired counts for ECS services keyed by service name."
   value       = { for key, service in local.services : key => service.desired_count }

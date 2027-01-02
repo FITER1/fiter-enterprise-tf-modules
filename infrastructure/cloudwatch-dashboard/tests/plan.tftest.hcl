@@ -85,3 +85,43 @@ run "jvm_row_and_alarms" {
     error_message = "The alarm widget must list the given ARNs."
   }
 }
+
+run "service_without_target_group" {
+  command = plan
+
+  variables {
+    services = {
+      writer = {
+        service_name            = "fineract-writer"
+        target_group_arn_suffix = "targetgroup/fineract-writer/0123456789abcdef"
+      }
+      batch_worker = {
+        service_name = "fineract-batch_worker"
+      }
+    }
+    webapp = {
+      service_name = "webapp"
+    }
+  }
+
+  assert {
+    condition     = can(jsondecode(aws_cloudwatch_dashboard.this.dashboard_body))
+    error_message = "dashboard_body must be valid JSON."
+  }
+
+  assert {
+    condition = alltrue([
+      for h in ["## Service: writer", "## Service: batch_worker", "## Webapp"] :
+      contains([for w in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : w.properties.markdown if w.type == "text"], h)
+    ])
+    error_message = "Services without a target group still get their row."
+  }
+
+  assert {
+    condition = (
+      length([for w in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : w if w.type == "metric" && strcontains(w.properties.title, "healthy and unhealthy hosts")]) == 1 &&
+      length([for w in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : w if w.type == "metric" && strcontains(w.properties.title, "fineract-batch_worker")]) == 2
+    )
+    error_message = "Only the service with a target group gets the healthy hosts widget."
+  }
+}

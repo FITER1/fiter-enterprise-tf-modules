@@ -77,7 +77,7 @@ locals {
     var.webapp == null ? {} : { webapp = merge(var.webapp, { title = "## Webapp" }) },
   )
 
-  service_widgets = { for k, s in local.service_entries : k => [
+  service_widgets = { for k, s in local.service_entries : k => concat([
     {
       type       = "text"
       width      = 24
@@ -114,22 +114,25 @@ locals {
         ]
       }
     },
-    {
-      type  = "metric"
-      width = 8
-      properties = {
-        title  = "${s.service_name} healthy and unhealthy hosts"
-        region = local.region
-        view   = "timeSeries"
-        stat   = "Average"
-        period = 60
-        metrics = [
-          ["AWS/ApplicationELB", "HealthyHostCount", "TargetGroup", s.target_group_arn_suffix, "LoadBalancer", local.alb],
-          ["AWS/ApplicationELB", "UnHealthyHostCount", "TargetGroup", s.target_group_arn_suffix, "LoadBalancer", local.alb],
-        ]
-      }
-    },
-  ] }
+    ],
+    s.target_group_arn_suffix == null ? [] : [
+      {
+        type  = "metric"
+        width = 8
+        properties = {
+          title  = "${s.service_name} healthy and unhealthy hosts"
+          region = local.region
+          view   = "timeSeries"
+          stat   = "Average"
+          period = 60
+          metrics = [
+            ["AWS/ApplicationELB", "HealthyHostCount", "TargetGroup", s.target_group_arn_suffix, "LoadBalancer", local.alb],
+            ["AWS/ApplicationELB", "UnHealthyHostCount", "TargetGroup", s.target_group_arn_suffix, "LoadBalancer", local.alb],
+          ]
+        }
+      },
+    ],
+  ) }
 
   aurora_widgets = [
     for m in [

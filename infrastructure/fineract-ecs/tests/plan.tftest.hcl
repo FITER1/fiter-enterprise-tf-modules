@@ -90,6 +90,15 @@ variables {
 run "defaults" {
   command = plan
 
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["batch"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/batch/0123456789abcdef"
+      arn_suffix = "targetgroup/batch/0123456789abcdef"
+    }
+  }
+
   # The service submodule does not output its network configuration and
   # nested module resources are not addressable from tests, so subnets cannot
   # be asserted on the planned aws_ecs_service. Assert on the inputs wired
@@ -102,6 +111,11 @@ run "defaults" {
   assert {
     condition     = toset(keys(module.ecs_services)) == toset(["writer", "reader", "batch_worker"])
     error_message = "Only enabled services (writer, reader, batch_worker) should be planned."
+  }
+
+  assert {
+    condition     = toset(keys(output.service_target_group_arn_suffixes)) == toset(keys(output.ecs_service_arns)) && output.service_target_group_arn_suffixes.batch_worker == "targetgroup/batch/0123456789abcdef"
+    error_message = "Without a manager the batch worker maps to the batch target group."
   }
 
   assert {
@@ -516,6 +530,33 @@ run "healthcheck_command_follows_container_port" {
 run "manager_and_worker_enabled" {
   command = plan
 
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["writer"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/writer/0123456789abcdef"
+      arn_suffix = "targetgroup/writer/0123456789abcdef"
+    }
+  }
+
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["reader"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/reader/0123456789abcdef"
+      arn_suffix = "targetgroup/reader/0123456789abcdef"
+    }
+  }
+
+  override_resource {
+    target          = module.alb.aws_lb_target_group.this["batch"]
+    override_during = plan
+    values = {
+      arn        = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/batch/0123456789abcdef"
+      arn_suffix = "targetgroup/batch/0123456789abcdef"
+    }
+  }
+
   variables {
     instances = {
       reader = {
@@ -583,6 +624,21 @@ run "manager_and_worker_enabled" {
   assert {
     condition     = !local.services.batch_worker.attach_lb && local.services.batch_worker.target_group == null && contains(keys(module.ecs_services), "batch_worker")
     error_message = "Batch worker must not attach to a target group when the manager is enabled."
+  }
+
+  assert {
+    condition     = toset(keys(output.service_target_group_arn_suffixes)) == toset(keys(output.ecs_service_arns)) && toset(keys(output.ecs_service_arns)) == toset(["writer", "reader", "batch_manager", "batch_worker"])
+    error_message = "service_target_group_arn_suffixes must have the same keys as ecs_service_arns."
+  }
+
+  assert {
+    condition = (
+      output.service_target_group_arn_suffixes.batch_worker == null &&
+      output.service_target_group_arn_suffixes.batch_manager == "targetgroup/batch/0123456789abcdef" &&
+      output.service_target_group_arn_suffixes.writer == "targetgroup/writer/0123456789abcdef" &&
+      output.service_target_group_arn_suffixes.reader == "targetgroup/reader/0123456789abcdef"
+    )
+    error_message = "Batch worker has no target group when the manager is enabled; the others map to their target group."
   }
 }
 

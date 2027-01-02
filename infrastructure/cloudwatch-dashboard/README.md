@@ -118,7 +118,7 @@ module "dashboard" {
   services = {
     writer = {
       service_name            = "fineract-writer"
-      target_group_arn_suffix = module.fineract.target_group_arn_suffixes["writer"]
+      target_group_arn_suffix = module.fineract.service_target_group_arn_suffixes["writer"]
     }
   }
 }
@@ -145,8 +145,8 @@ No modules.
 | <a name="input_cluster_name"></a> [cluster\_name](#input\_cluster\_name) | ECS cluster name. | `string` | n/a | yes |
 | <a name="input_db_cluster_identifier"></a> [db\_cluster\_identifier](#input\_db\_cluster\_identifier) | Aurora DB cluster identifier (DBClusterIdentifier dimension). | `string` | n/a | yes |
 | <a name="input_name"></a> [name](#input\_name) | Dashboard name. | `string` | n/a | yes |
-| <a name="input_services"></a> [services](#input\_services) | Fineract services keyed by label (for example reader, writer). service\_name is the ECS service name; target\_group\_arn\_suffix comes from the target\_group\_arn\_suffixes output of fineract-ecs. | <pre>map(object({<br/>    service_name            = string<br/>    target_group_arn_suffix = string<br/>  }))</pre> | n/a | yes |
-| <a name="input_webapp"></a> [webapp](#input\_webapp) | Webapp service. When set, a webapp row is added; null omits it. | <pre>object({<br/>    service_name            = string<br/>    target_group_arn_suffix = string<br/>  })</pre> | `null` | no |
+| <a name="input_services"></a> [services](#input\_services) | Fineract services keyed by label (for example reader, writer). service\_name is the ECS service name; target\_group\_arn\_suffix comes from the target\_group\_arn\_suffixes output of fineract-ecs. | <pre>map(object({<br/>    service_name            = string<br/>    target_group_arn_suffix = optional(string)<br/>  }))</pre> | n/a | yes |
+| <a name="input_webapp"></a> [webapp](#input\_webapp) | Webapp service. When set, a webapp row is added; null omits it. target\_group\_arn\_suffix is optional as for services. | <pre>object({<br/>    service_name            = string<br/>    target_group_arn_suffix = optional(string)<br/>  })</pre> | `null` | no |
 
 ## Outputs
 

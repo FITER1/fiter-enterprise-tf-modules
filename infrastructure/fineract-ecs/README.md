@@ -350,6 +350,7 @@ module "fineract_ecs" {
 | <a name="output_private_subnet_ids"></a> [private\_subnet\_ids](#output\_private\_subnet\_ids) | Private subnet IDs used by ECS tasks. |
 | <a name="output_public_subnet_ids"></a> [public\_subnet\_ids](#output\_public\_subnet\_ids) | Public subnet IDs used by the ALB. |
 | <a name="output_service_desired_counts"></a> [service\_desired\_counts](#output\_service\_desired\_counts) | Desired counts for ECS services keyed by service name. |
+| <a name="output_service_target_group_arn_suffixes"></a> [service\_target\_group\_arn\_suffixes](#output\_service\_target\_group\_arn\_suffixes) | Target group ARN suffix per ECS service, keyed like ecs\_service\_arns (null for services without a target group, such as batch\_worker when batch\_manager is enabled). |
 | <a name="output_target_group_arn_suffixes"></a> [target\_group\_arn\_suffixes](#output\_target\_group\_arn\_suffixes) | Target group ARN suffixes (CloudWatch TargetGroup dimension) keyed by service type (reader and batch only when enabled). |
 | <a name="output_target_group_arns"></a> [target\_group\_arns](#output\_target\_group\_arns) | Target group ARNs keyed by service type (reader and batch only when enabled). |
 | <a name="output_tasks_security_group_id"></a> [tasks\_security\_group\_id](#output\_tasks\_security\_group\_id) | Security group ID for ECS tasks. |

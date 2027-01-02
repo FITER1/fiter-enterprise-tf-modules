@@ -24,18 +24,18 @@ variable "db_cluster_identifier" {
 }
 
 variable "services" {
-  description = "Fineract services keyed by label (for example reader, writer). service_name is the ECS service name; target_group_arn_suffix comes from the target_group_arn_suffixes output of fineract-ecs."
+  description = "Fineract services keyed by label (for example reader, writer). service_name is the ECS service name; target_group_arn_suffix (optional, from the service_target_group_arn_suffixes output of fineract-ecs) adds the healthy and unhealthy hosts widget; null omits it."
   type = map(object({
     service_name            = string
-    target_group_arn_suffix = string
+    target_group_arn_suffix = optional(string)
   }))
 }
 
 variable "webapp" {
-  description = "Webapp service. When set, a webapp row is added; null omits it."
+  description = "Webapp service. When set, a webapp row is added; null omits it. target_group_arn_suffix is optional as for services."
   type = object({
     service_name            = string
-    target_group_arn_suffix = string
+    target_group_arn_suffix = optional(string)
   })
   default = null
 }
